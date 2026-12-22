@@ -22,8 +22,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Integer>, JpaS
     Page<Expense> findByUserUserId(int userId, Pageable pageable);
 
     @Query(
-            value = "SELECT * FROM expenses e " +
-                    "WHERE e.type = :expenseTypeName AND e.user_id = :userId AND e.deleted_at IS NULL",
+            value = "SELECT e.* FROM expenses e " +
+                    "JOIN categories c ON e.category_id = c.category_id " +
+                    "WHERE c.name = :expenseTypeName AND e.user_id = :userId AND e.deleted_at IS NULL",
             nativeQuery = true
         )
 	List<Expense> findByExpenseTypeNameAndUser(@Param("expenseTypeName") String expenseTypeName, @Param("userId") Integer userId);
@@ -43,7 +44,8 @@ public interface ExpenseRepository extends JpaRepository<Expense, Integer>, JpaS
 	
     @Query(
             value = "SELECT COALESCE(SUM(COALESCE(e.amount_primary_currency, e.amount)), 0) FROM expenses e " +
-                    "WHERE e.type = :expenseTypeName AND e.user_id = :userId AND e.deleted_at IS NULL",
+                    "JOIN categories c ON e.category_id = c.category_id " +
+                    "WHERE c.name = :expenseTypeName AND e.user_id = :userId AND e.deleted_at IS NULL",
             nativeQuery = true
             )
 	Double getTotalExpenseAmountByTypeAndUser(@Param("expenseTypeName") String expenseTypeName, @Param("userId") Integer userId);

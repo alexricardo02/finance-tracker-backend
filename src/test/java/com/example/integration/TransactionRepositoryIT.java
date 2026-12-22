@@ -11,7 +11,6 @@ import com.example.repository.IncomeRepository;
 import com.example.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -139,7 +138,6 @@ class TransactionRepositoryIT extends AbstractIntegrationTest {
         assertThat(expenses.getTotalExpenseAmountBetweenAndUser(JUL_15, JUL_15, id)).isEqualTo(140.0);
     }
 
-    @Disabled("BUG-18: expense by-type queries filter on expenses.type, which the entity never populates")
     @Test
     void expenseTotalByType_matchesTheCategoryOfTheExpense() {
         expense(user, 100, 100.0, JUL_15, null);
