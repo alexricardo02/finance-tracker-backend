@@ -1,6 +1,8 @@
 package com.example.exceptions;
 
 import com.example.models.PaymentMethod;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ObjectNode;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.validation.ConstraintViolationException;
 import jakarta.validation.Valid;
@@ -161,7 +163,12 @@ class GlobalExceptionHandlerWebTest {
     void jpaEntityNotFound_returns404WithoutEntityDetails() throws Exception {
         MvcResult result = expectError(mvc.perform(get("/jpa-not-found")), 404, "Resource not found").andReturn();
 
-        assertThat(result.getResponse().getContentAsString()).doesNotContain("com.example", "42");
+        String body = result.getResponse().getContentAsString();
+        assertThat(body).doesNotContain("com.example");
+        // The timestamp can contain "42" by chance, so it is the only field left out.
+        ObjectNode withoutTimestamp = (ObjectNode) new ObjectMapper().readTree(body);
+        withoutTimestamp.remove("timeStamp");
+        assertThat(withoutTimestamp.toString()).doesNotContain("42");
     }
 
     @Test
