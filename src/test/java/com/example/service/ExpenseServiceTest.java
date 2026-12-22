@@ -20,7 +20,6 @@ import com.example.repository.CategoryRepository;
 import com.example.repository.ExpenseRepository;
 import com.example.repository.UserRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -183,7 +182,6 @@ class ExpenseServiceTest {
         assertThat(result).isNotNull();
     }
 
-    @Disabled("BUG-9: updateExpense does not store the new currency")
     @Test
     void updateExpense_newCurrency_storesCurrencyAndConvertedAmount() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();

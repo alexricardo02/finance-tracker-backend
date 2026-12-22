@@ -235,6 +235,7 @@ public class ExpenseService {
 		}
 
 		existingExpense.setExpenseAmount(requestDTO.getAmount());
+		existingExpense.setCurrency(requestDTO.getCurrency());
 		existingExpense.setExpenseDate(requestDTO.getDate());
 		existingExpense.setExpenseDescription(requestDTO.getDescription());
 		existingExpense.setCategory(category);
