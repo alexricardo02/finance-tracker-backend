@@ -1,5 +1,6 @@
 package com.example.models;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 
@@ -22,11 +23,11 @@ public class Expense {
 	@Column(name = "id", nullable = false)
 	private Integer id;
 
-	@Column(name = "amount", nullable = false)
-	private double amount;
+	@Column(name = "amount", nullable = false, precision = 24, scale = 4)
+	private BigDecimal amount;
 	
-	@Column(name = "amount_primary_currency")
-	private Double amountPrimaryCurrency;
+	@Column(name = "amount_primary_currency", precision = 24, scale = 4)
+	private BigDecimal amountPrimaryCurrency;
 
 	@Column(name = "currency", nullable = false)
 	private String currency;
@@ -66,7 +67,7 @@ public class Expense {
 	public Expense() {
 	}
 
-	public Expense(int id, double amount, String currency, LocalDate date, Category category, String type,
+	public Expense(int id, BigDecimal amount, String currency, LocalDate date, Category category, String type,
 			String description, PaymentMethod paymentMethod) {
 		this.id = id;
 		this.amount = amount;
@@ -77,8 +78,8 @@ public class Expense {
 		this.paymentMethod = paymentMethod;
 	}
 	
-	public Double getAmountPrimaryCurrency() { return amountPrimaryCurrency; }
-	public void setAmountPrimaryCurrency(Double amountPrimaryCurrency) { this.amountPrimaryCurrency = amountPrimaryCurrency; }
+	public BigDecimal getAmountPrimaryCurrency() { return amountPrimaryCurrency; }
+	public void setAmountPrimaryCurrency(BigDecimal amountPrimaryCurrency) { this.amountPrimaryCurrency = amountPrimaryCurrency; }
 
 	public Instant getCreatedAt() {
 		return createdAt;
@@ -128,11 +129,11 @@ public class Expense {
 		this.id = expenseID;
 	}
 
-	public double getExpenseAmount() {
+	public BigDecimal getExpenseAmount() {
 		return amount;
 	}
 
-	public void setExpenseAmount(double expenseAmount) {
+	public void setExpenseAmount(BigDecimal expenseAmount) {
 		this.amount = expenseAmount;
 	}
 

@@ -10,6 +10,7 @@ import org.springframework.data.redis.serializer.JdkSerializationRedisSerializer
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
@@ -28,7 +29,7 @@ class CacheBehaviourIT extends AbstractApiIntegrationTest {
     @Autowired private ExpenseService expenseService;
 
     private String monthKey(ApiUser user) {
-        return "incomes_month::" + user.username() + "_JULY";
+        return "incomes_month_v2::" + user.username() + "_JULY";
     }
 
     private String totalJuly(ApiUser user) {
@@ -170,26 +171,26 @@ class CacheBehaviourIT extends AbstractApiIntegrationTest {
         createIncome(user, 100, "x");
         createExpense(user, 10, "y");
 
-        Map<String, Supplier<Double>> cached = new LinkedHashMap<>();
-        cached.put("incomes_type::" + u + "_Salary", () -> incomeService.getTotalIncomeAmountByType("Salary", u));
-        cached.put("incomes_month::" + u + "_JULY", () -> incomeService.getTotalIncomeAmountByMonth("JULY", u));
-        cached.put("incomes_year::" + u + "_2026", () -> incomeService.getTotalIncomeAmountByYear(2026, u));
-        cached.put("incomes_day::" + u + "_1", () -> incomeService.getTotalIncomeAmounByDay(1, u));
-        cached.put("incomes_last_7_days::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLast7DaysInclusive(TODAY, u));
-        cached.put("incomes_last_month::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLastMonths(TODAY, u));
-        cached.put("incomes_last_3_month::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLast3Months(TODAY, u));
-        cached.put("incomes_last_6_months::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLast6Months(TODAY, u));
-        cached.put("incomes_last_year::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLastYear(TODAY, u));
-        cached.put("expenses_month::" + u + "_JULY", () -> expenseService.getTotalExpenseAmounByMonthAndUser("JULY", u));
-        cached.put("expenses_year::" + u + "_2026", () -> expenseService.getTotalExpenseAmounByYearAndUser(2026, u));
-        cached.put("expenses_day::" + u + "_1", () -> expenseService.getTotalExpenseAmounByDayAndUser(1, u));
-        cached.put("expenses_last_7_days::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLast7DaysInclusiveAndUser(TODAY, u));
-        cached.put("expenses_last_months::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLastMonthsAndUser(TODAY, u));
-        cached.put("expenses_last_3_months::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLast3MonthsAndUser(TODAY, u));
-        cached.put("expenses_last_6_months::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLast6MonthsAndUser(TODAY, u));
-        cached.put("expenses_last_year::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLastYearAndUser(TODAY, u));
+        Map<String, Supplier<BigDecimal>> cached = new LinkedHashMap<>();
+        cached.put("incomes_type_v2::" + u + "_Salary", () -> incomeService.getTotalIncomeAmountByType("Salary", u));
+        cached.put("incomes_month_v2::" + u + "_JULY", () -> incomeService.getTotalIncomeAmountByMonth("JULY", u));
+        cached.put("incomes_year_v2::" + u + "_2026", () -> incomeService.getTotalIncomeAmountByYear(2026, u));
+        cached.put("incomes_day_v2::" + u + "_1", () -> incomeService.getTotalIncomeAmounByDay(1, u));
+        cached.put("incomes_last_7_days_v2::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLast7DaysInclusive(TODAY, u));
+        cached.put("incomes_last_month_v2::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLastMonths(TODAY, u));
+        cached.put("incomes_last_3_month_v2::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLast3Months(TODAY, u));
+        cached.put("incomes_last_6_months_v2::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLast6Months(TODAY, u));
+        cached.put("incomes_last_year_v2::" + u + "_" + TODAY, () -> incomeService.getTotalIncomesLastYear(TODAY, u));
+        cached.put("expenses_month_v2::" + u + "_JULY", () -> expenseService.getTotalExpenseAmounByMonthAndUser("JULY", u));
+        cached.put("expenses_year_v2::" + u + "_2026", () -> expenseService.getTotalExpenseAmounByYearAndUser(2026, u));
+        cached.put("expenses_day_v2::" + u + "_1", () -> expenseService.getTotalExpenseAmounByDayAndUser(1, u));
+        cached.put("expenses_last_7_days_v2::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLast7DaysInclusiveAndUser(TODAY, u));
+        cached.put("expenses_last_months_v2::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLastMonthsAndUser(TODAY, u));
+        cached.put("expenses_last_3_months_v2::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLast3MonthsAndUser(TODAY, u));
+        cached.put("expenses_last_6_months_v2::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLast6MonthsAndUser(TODAY, u));
+        cached.put("expenses_last_year_v2::" + u + "_" + TODAY, () -> expenseService.getTotalExpensesLastYearAndUser(TODAY, u));
 
-        Map<String, Double> firstValues = new LinkedHashMap<>();
+        Map<String, BigDecimal> firstValues = new LinkedHashMap<>();
         cached.forEach((key, loader) -> firstValues.put(key, loader.get()));
 
         changeAmountsBehindTheCache(user);
@@ -235,6 +236,18 @@ class CacheBehaviourIT extends AbstractApiIntegrationTest {
         assertThat(response.getStatusCode().value()).isEqualTo(200);
         assertThat(response.getBody()).isEqualTo("100.0");
         assertThat(redisTemplate.getExpire(monthKey(user))).isPositive();
+    }
+
+    @Test
+    void totalCachedAsDoubleByThePreviousRelease_isIgnored() {
+        ApiUser user = newUser();
+        createIncome(user, 100, "x");
+        redisTemplate.opsForValue().set("incomes_month::" + user.username() + "_JULY", "555.0");
+
+        ResponseEntity<String> response = call(HttpMethod.GET, "/api/incomes/total-month?month=JULY", user, null);
+
+        assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+        assertThat(response.getBody()).isEqualTo("100.0");
     }
 
     @Test

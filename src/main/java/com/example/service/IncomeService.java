@@ -2,6 +2,7 @@ package com.example.service;
 
 import com.example.exceptions.BadRequestException;
 import com.example.exceptions.ResourceNotFoundException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 
@@ -159,7 +160,7 @@ public class IncomeService {
 		income.setUser(user);
 		String primaryCurrency = user.getPrimaryCurrency();
 		double rate = exchangeRateService.getConversionRate(requestDTO.getCurrency(), primaryCurrency, requestDTO.getDate());
-		income.setAmountPrimaryCurrency(requestDTO.getAmount() * rate);
+		income.setAmountPrimaryCurrency(Money.convert(requestDTO.getAmount(), rate));
 		Income savedIncome = incomeRepository.save(income);
 		
 		cacheService.evictUserFinancialCache(username);
@@ -243,7 +244,7 @@ public class IncomeService {
 		
 		String primaryCurrency = existingIncome.getUser().getPrimaryCurrency();
 		double rate = exchangeRateService.getConversionRate(incomeRequestDTO.getCurrency(), primaryCurrency, incomeRequestDTO.getDate());
-		existingIncome.setAmountPrimaryCurrency(incomeRequestDTO.getAmount() * rate);
+		existingIncome.setAmountPrimaryCurrency(Money.convert(incomeRequestDTO.getAmount(), rate));
 
 		Income updatedIncome = incomeRepository.save(existingIncome);
 		
@@ -260,14 +261,16 @@ public class IncomeService {
 		return incomes.stream().map(income -> convertToResponseDTO(income)).toList();
 	}
 
-	@Cacheable(value = "incomes_type", key = "#username + '_' + #incomeType")
-	public Double getTotalIncomeAmountByType(String incomeType, String username) {
+	// _v2: entries cached before amounts became BigDecimal hold a Double, which would fail with a
+	// ClassCastException after the cache read, where the cache error handler cannot catch it.
+	@Cacheable(value = "incomes_type_v2", key = "#username + '_' + #incomeType")
+	public BigDecimal getTotalIncomeAmountByType(String incomeType, String username) {
 
 		return incomeRepository.getTotalIncomeAmountByTypeAndUser(incomeType, getUserIdByUsername(username));
 	}
 
-	@Cacheable(value = "incomes_month", key = "#username + '_' + #month")
-	public Double getTotalIncomeAmountByMonth(String month, String username) {
+	@Cacheable(value = "incomes_month_v2", key = "#username + '_' + #month")
+	public BigDecimal getTotalIncomeAmountByMonth(String month, String username) {
 
 		try {
 			int monthNumber = java.time.Month.valueOf(month.toUpperCase()).getValue();
@@ -278,16 +281,16 @@ public class IncomeService {
 		}
 	}
 
-	@Cacheable(value = "incomes_year", key = "#username + '_' + #year")
-	public double getTotalIncomeAmountByYear(Integer year, String username) {
+	@Cacheable(value = "incomes_year_v2", key = "#username + '_' + #year")
+	public BigDecimal getTotalIncomeAmountByYear(Integer year, String username) {
 		if (year == null) {
 			throw new BadRequestException("Year is required");
 		}
 		return incomeRepository.getTotalIncomeAmountByYearAndUser(year, getUserIdByUsername(username));
 	}
 
-	@Cacheable(value = "incomes_day", key = "#username + '_' + #day")
-	public Double getTotalIncomeAmounByDay(Integer day, String username) {
+	@Cacheable(value = "incomes_day_v2", key = "#username + '_' + #day")
+	public BigDecimal getTotalIncomeAmounByDay(Integer day, String username) {
 
 		if (day == null || day < 1 || day > 31) {
 			throw new BadRequestException("Invalid day");
@@ -296,49 +299,49 @@ public class IncomeService {
 		return incomeRepository.getTotalIncomeAmountByDayAndUser(day, getUserIdByUsername(username));
 	}
 
-	@Cacheable(value = "incomes_last_7_days", key = "#username + '_' + #today")
-	public Double getTotalIncomesLast7DaysInclusive(LocalDate today, String username) {
+	@Cacheable(value = "incomes_last_7_days_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalIncomesLast7DaysInclusive(LocalDate today, String username) {
 
 		LocalDate start = today.minusDays(6);
 		LocalDate end = today;
-		Double result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		BigDecimal result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
-	@Cacheable(value = "incomes_last_month", key = "#username + '_' + #today")
-	public Double getTotalIncomesLastMonths(LocalDate today, String username) {
+	@Cacheable(value = "incomes_last_month_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalIncomesLastMonths(LocalDate today, String username) {
 
 		LocalDate start = today.minusMonths(1);
 		LocalDate end = today;
-		Double result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		BigDecimal result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
-	@Cacheable(value = "incomes_last_3_month", key = "#username + '_' + #today")
-	public Double getTotalIncomesLast3Months(LocalDate today, String username) {
+	@Cacheable(value = "incomes_last_3_month_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalIncomesLast3Months(LocalDate today, String username) {
 
 		LocalDate start = today.minusMonths(3);
 		LocalDate end = today;
-		Double result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		BigDecimal result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
-	@Cacheable(value = "incomes_last_6_months", key = "#username + '_' + #today")
-	public Double getTotalIncomesLast6Months(LocalDate today, String username) {
+	@Cacheable(value = "incomes_last_6_months_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalIncomesLast6Months(LocalDate today, String username) {
 
 		LocalDate start = today.minusMonths(6);
 		LocalDate end = today;
-		Double result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		BigDecimal result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
-	@Cacheable(value = "incomes_last_year", key = "#username + '_' + #today")
-	public Double getTotalIncomesLastYear(LocalDate today, String username) {
+	@Cacheable(value = "incomes_last_year_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalIncomesLastYear(LocalDate today, String username) {
 
 		LocalDate start = today.minusYears(1);
 		LocalDate end = today;
-		Double result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		BigDecimal result = incomeRepository.getTotalIncomeAmountBetweenAndUser(start, end, getUserIdByUsername(username));
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
 }

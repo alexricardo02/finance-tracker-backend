@@ -7,6 +7,7 @@ import com.example.repository.ExpenseRepository;
 import com.example.repository.IncomeRepository;
 import com.example.service.CacheService;
 import com.example.service.ExchangeRateService;
+import com.example.service.Money;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.amqp.rabbit.annotation.RabbitListener;
@@ -45,7 +46,7 @@ public class PrimaryCurrencyChangedListener {
                 .forEach(income -> {
                     double rate = exchangeRateService.getConversionRate(
                             income.getCurrency(), newCurrency, income.getDate());
-                    income.setAmountPrimaryCurrency(income.getAmount() * rate);
+                    income.setAmountPrimaryCurrency(Money.convert(income.getAmount(), rate));
                     incomeRepository.save(income);
                 });
 
@@ -53,7 +54,7 @@ public class PrimaryCurrencyChangedListener {
                 .forEach(expense -> {
                     double rate = exchangeRateService.getConversionRate(
                             expense.getCurrency(), newCurrency, expense.getExpenseDate());
-                    expense.setAmountPrimaryCurrency(expense.getExpenseAmount() * rate);
+                    expense.setAmountPrimaryCurrency(Money.convert(expense.getExpenseAmount(), rate));
                     expenseRepository.save(expense);
                 });
 

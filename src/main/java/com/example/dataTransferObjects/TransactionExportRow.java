@@ -1,5 +1,6 @@
 package com.example.dataTransferObjects;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class TransactionExportRow {
@@ -8,16 +9,16 @@ public class TransactionExportRow {
     private String category;
     private String description;
     private String paymentMethod;
-    private double amount;
+    private BigDecimal amount;
     private String currency;
-    private Double amountPrimaryCurrency;
+    private BigDecimal amountPrimaryCurrency;
     private String primaryCurrency;
 
     public TransactionExportRow() {}
 
     public TransactionExportRow(LocalDate date, String kind, String category, String description,
-                                 String paymentMethod, double amount, String currency,
-                                 Double amountPrimaryCurrency, String primaryCurrency) {
+                                 String paymentMethod, BigDecimal amount, String currency,
+                                 BigDecimal amountPrimaryCurrency, String primaryCurrency) {
         this.date = date;
         this.kind = kind;
         this.category = category;
@@ -34,8 +35,8 @@ public class TransactionExportRow {
     public String getCategory() { return category; }
     public String getDescription() { return description; }
     public String getPaymentMethod() { return paymentMethod; }
-    public double getAmount() { return amount; }
+    public BigDecimal getAmount() { return amount; }
     public String getCurrency() { return currency; }
-    public Double getAmountPrimaryCurrency() { return amountPrimaryCurrency; }
+    public BigDecimal getAmountPrimaryCurrency() { return amountPrimaryCurrency; }
     public String getPrimaryCurrency() { return primaryCurrency; }
 }

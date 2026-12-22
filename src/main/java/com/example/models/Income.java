@@ -1,5 +1,6 @@
 package com.example.models;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import org.springframework.data.jpa.domain.support.AuditingEntityListener;
@@ -22,11 +23,11 @@ public class Income {
 	@Column(name = "income_id", nullable = false)
 	private Integer incomeId;
 
-	@Column(name = "amount", nullable = false)
-	private double amount;
+	@Column(name = "amount", nullable = false, precision = 24, scale = 4)
+	private BigDecimal amount;
 	
-	@Column(name = "amount_primary_currency")
-	private Double amountPrimaryCurrency;
+	@Column(name = "amount_primary_currency", precision = 24, scale = 4)
+	private BigDecimal amountPrimaryCurrency;
 
 	@Column(name = "currency", nullable = false)
 	private String currency;
@@ -63,7 +64,7 @@ public class Income {
 	@Column(name = "deleted_by")
 	private String deletedBy;
 
-	public Income(Integer incomeId, double amount, String currency, LocalDate date, User user, Category category,
+	public Income(Integer incomeId, BigDecimal amount, String currency, LocalDate date, User user, Category category,
 			String description, PaymentMethod paymentMethod) {
 		this.incomeId = incomeId;
 		this.amount = amount;
@@ -78,8 +79,8 @@ public class Income {
 	public Income() {
 	}
 	
-	public Double getAmountPrimaryCurrency() { return amountPrimaryCurrency; }
-	public void setAmountPrimaryCurrency(Double amountPrimaryCurrency) { this.amountPrimaryCurrency = amountPrimaryCurrency; }
+	public BigDecimal getAmountPrimaryCurrency() { return amountPrimaryCurrency; }
+	public void setAmountPrimaryCurrency(BigDecimal amountPrimaryCurrency) { this.amountPrimaryCurrency = amountPrimaryCurrency; }
 
 	public Instant getCreatedAt() {
 		return createdAt;
@@ -129,11 +130,11 @@ public class Income {
 		this.incomeId = incomeId;
 	}
 
-	public double getAmount() {
+	public BigDecimal getAmount() {
 		return amount;
 	}
 
-	public void setAmount(double amount) {
+	public void setAmount(BigDecimal amount) {
 		this.amount = amount;
 	}
 

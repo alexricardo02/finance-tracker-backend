@@ -18,6 +18,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
@@ -48,7 +49,7 @@ class PrimaryCurrencyChangedListenerTest {
 
         income = new Income();
         income.setIncomeId(10);
-        income.setAmount(100.0);
+        income.setAmount(new BigDecimal("100.0"));
         income.setCurrency("USD");
         income.setDate(LocalDate.of(2026, 6, 1));
         income.setUser(user);
@@ -56,7 +57,7 @@ class PrimaryCurrencyChangedListenerTest {
         Category expenseCategory = new Category("Food", "expense", user);
         expense = new Expense();
         expense.setExpenseID(20);
-        expense.setExpenseAmount(50.0);
+        expense.setExpenseAmount(new BigDecimal("50.0"));
         expense.setCurrency("USD");
         expense.setExpenseDate(LocalDate.of(2026, 6, 2));
         expense.setCategory(expenseCategory);
@@ -80,8 +81,8 @@ class PrimaryCurrencyChangedListenerTest {
 
         listener.recalculate(event);
 
-        assertThat(income.getAmountPrimaryCurrency()).isEqualTo(90.0);
-        assertThat(expense.getAmountPrimaryCurrency()).isEqualTo(45.0);
+        assertThat(income.getAmountPrimaryCurrency()).isEqualByComparingTo("90.0");
+        assertThat(expense.getAmountPrimaryCurrency()).isEqualByComparingTo("45.0");
         verify(incomeRepository).save(income);
         verify(expenseRepository).save(expense);
     }
@@ -126,7 +127,7 @@ class PrimaryCurrencyChangedListenerTest {
     void recalculate_multipleIncomesForUser_eachConvertedWithOwnRate() {
         Income income2 = new Income();
         income2.setIncomeId(11);
-        income2.setAmount(200.0);
+        income2.setAmount(new BigDecimal("200.0"));
         income2.setCurrency("USD");
         income2.setDate(LocalDate.of(2026, 5, 1));
         income2.setUser(user);
@@ -139,8 +140,8 @@ class PrimaryCurrencyChangedListenerTest {
 
         listener.recalculate(event);
 
-        assertThat(income.getAmountPrimaryCurrency()).isEqualTo(90.0);
-        assertThat(income2.getAmountPrimaryCurrency()).isEqualTo(170.0);
+        assertThat(income.getAmountPrimaryCurrency()).isEqualByComparingTo("90.0");
+        assertThat(income2.getAmountPrimaryCurrency()).isEqualByComparingTo("170.0");
         verify(incomeRepository, times(2)).save(any(Income.class));
     }
 }

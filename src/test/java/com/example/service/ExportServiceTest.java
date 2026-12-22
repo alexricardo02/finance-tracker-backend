@@ -16,6 +16,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDate;
 import java.util.Date;
@@ -50,12 +51,12 @@ class ExportServiceTest {
         Category category = new Category("Salary", "income", user);
         Income income = new Income();
         income.setIncomeId(1);
-        income.setAmount(500.0);
+        income.setAmount(new BigDecimal("500.0"));
         income.setCurrency("USD");
         income.setDate(LocalDate.of(2026, 7, 1));
         income.setCategory(category);
         income.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
-        income.setAmountPrimaryCurrency(500.0);
+        income.setAmountPrimaryCurrency(new BigDecimal("500.0"));
         when(incomeRepository.findAll(any(Specification.class))).thenReturn(List.of(income));
 
         byte[] result = exportService.export("john", "csv", null, null, null, null, "INCOME");
@@ -71,12 +72,12 @@ class ExportServiceTest {
         Category category = new Category("Food", "expense", user);
         Expense expense = new Expense();
         expense.setExpenseID(2);
-        expense.setExpenseAmount(75.0);
+        expense.setExpenseAmount(new BigDecimal("75.0"));
         expense.setCurrency("USD");
         expense.setExpenseDate(LocalDate.of(2026, 7, 2));
         expense.setCategory(category);
         expense.setPaymentMethod(PaymentMethod.CASH);
-        expense.setAmountPrimaryCurrency(75.0);
+        expense.setAmountPrimaryCurrency(new BigDecimal("75.0"));
         when(expenseRepository.findAll(any(Specification.class))).thenReturn(List.of(expense));
 
         byte[] result = exportService.export("john", "csv", null, null, null, null, "EXPENSE");
@@ -92,7 +93,7 @@ class ExportServiceTest {
         Category category = new Category("Food", "expense", user);
         Expense expense = new Expense();
         expense.setExpenseID(3);
-        expense.setExpenseAmount(10.0);
+        expense.setExpenseAmount(new BigDecimal("10.0"));
         expense.setCurrency("USD");
         expense.setExpenseDate(LocalDate.of(2026, 7, 3));
         expense.setCategory(category);
@@ -111,7 +112,7 @@ class ExportServiceTest {
         Category incomeCat = new Category("Salary", "income", user);
         Income income = new Income();
         income.setIncomeId(1);
-        income.setAmount(500.0);
+        income.setAmount(new BigDecimal("500.0"));
         income.setCurrency("USD");
         income.setDate(LocalDate.of(2026, 7, 1));
         income.setCategory(incomeCat);
@@ -120,7 +121,7 @@ class ExportServiceTest {
         Category expenseCat = new Category("Food", "expense", user);
         Expense expense = new Expense();
         expense.setExpenseID(2);
-        expense.setExpenseAmount(20.0);
+        expense.setExpenseAmount(new BigDecimal("20.0"));
         expense.setCurrency("USD");
         expense.setExpenseDate(LocalDate.of(2026, 7, 5));
         expense.setCategory(expenseCat);

@@ -2,6 +2,7 @@ package com.example.service;
 
 import com.example.exceptions.BadRequestException;
 import com.example.exceptions.ResourceNotFoundException;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 
@@ -180,7 +181,7 @@ public class ExpenseService {
 		expense.setUser(user);
 		
 		double rate = exchangeRateService.getConversionRate(requestDTO.getCurrency(), user.getPrimaryCurrency(), requestDTO.getDate());
-		expense.setAmountPrimaryCurrency(requestDTO.getAmount() * rate);
+		expense.setAmountPrimaryCurrency(Money.convert(requestDTO.getAmount(), rate));
 
 		Expense savedExpense = expenseRepository.save(expense);
 		cacheService.evictUserFinancialCache(username);
@@ -243,7 +244,7 @@ public class ExpenseService {
 		
 		String primaryCurrency = existingExpense.getUser().getPrimaryCurrency();
 		double rate = exchangeRateService.getConversionRate(requestDTO.getCurrency(), primaryCurrency, requestDTO.getDate());
-		existingExpense.setAmountPrimaryCurrency(requestDTO.getAmount() * rate);
+		existingExpense.setAmountPrimaryCurrency(Money.convert(requestDTO.getAmount(), rate));
 
 		Expense updatedExpense = expenseRepository.save(existingExpense);
 		cacheService.evictUserFinancialCache(username);
@@ -251,59 +252,61 @@ public class ExpenseService {
 		return convertToResponseDTO(updatedExpense);
 	}
 
-	@Cacheable(value = "expenses_type", key = "#username + '_'+ #expenseType")
-	public Double getTotalExpenseAmountByTypeAndUser(String expenseType, String username) {
+	// _v2: entries cached before amounts became BigDecimal hold a Double, which would fail with a
+	// ClassCastException after the cache read, where the cache error handler cannot catch it.
+	@Cacheable(value = "expenses_type_v2", key = "#username + '_'+ #expenseType")
+	public BigDecimal getTotalExpenseAmountByTypeAndUser(String expenseType, String username) {
 		return expenseRepository.getTotalExpenseAmountByTypeAndUser(expenseType, getUserIdByUsername(username));
 	}
 
-	@Cacheable(value = "expenses_last_7_days", key = "#username + '_' + #today")
-	public Double getTotalExpensesLast7DaysInclusiveAndUser(LocalDate today, String username) {
+	@Cacheable(value = "expenses_last_7_days_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalExpensesLast7DaysInclusiveAndUser(LocalDate today, String username) {
 		LocalDate start = today.minusDays(6);
 		LocalDate end = today;
-		Double result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
+		BigDecimal result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
 				getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
-	@Cacheable(value = "expenses_last_months", key = "#username + '_' + #today")
-	public Double getTotalExpensesLastMonthsAndUser(LocalDate today, String username) {
+	@Cacheable(value = "expenses_last_months_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalExpensesLastMonthsAndUser(LocalDate today, String username) {
 		LocalDate start = today.minusMonths(1);
 		LocalDate end = today;
-		Double result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
+		BigDecimal result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
 				getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
-	@Cacheable(value = "expenses_last_3_months", key = "#username + '_' + #today")
-	public Double getTotalExpensesLast3MonthsAndUser(LocalDate today, String username) {
+	@Cacheable(value = "expenses_last_3_months_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalExpensesLast3MonthsAndUser(LocalDate today, String username) {
 		LocalDate start = today.minusMonths(3);
 		LocalDate end = today;
-		Double result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
+		BigDecimal result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
 				getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
-	@Cacheable(value = "expenses_last_6_months", key = "#username + '_' + #today")
-	public Double getTotalExpensesLast6MonthsAndUser(LocalDate today, String username) {
+	@Cacheable(value = "expenses_last_6_months_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalExpensesLast6MonthsAndUser(LocalDate today, String username) {
 		LocalDate start = today.minusMonths(6);
 		LocalDate end = today;
-		Double result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
+		BigDecimal result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
 				getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
-	@Cacheable(value = "expenses_last_year", key = "#username + '_' + #today")
-	public Double getTotalExpensesLastYearAndUser(LocalDate today, String username) {
+	@Cacheable(value = "expenses_last_year_v2", key = "#username + '_' + #today")
+	public BigDecimal getTotalExpensesLastYearAndUser(LocalDate today, String username) {
 		LocalDate start = today.minusYears(1);
 		LocalDate end = today;
-		Double result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
+		BigDecimal result = expenseRepository.getTotalExpenseAmountBetweenAndUser(start, end,
 				getUserIdByUsername(username));
-		return result == null ? 0.0 : result;
+		return result == null ? BigDecimal.ZERO : result;
 	}
 
 	// Redis
-	@Cacheable(value = "expenses_day", key = "#username + '_'+ #day")
-	public Double getTotalExpenseAmounByDayAndUser(Integer day, String username) {
+	@Cacheable(value = "expenses_day_v2", key = "#username + '_'+ #day")
+	public BigDecimal getTotalExpenseAmounByDayAndUser(Integer day, String username) {
 
 		if (day == null || day < 1 || day > 31) {
 			throw new BadRequestException("Invalid day");
@@ -314,8 +317,8 @@ public class ExpenseService {
 	}
 
 	// Redis
-	@Cacheable(value = "expenses_month", key = "#username + '_' + #month")
-	public Double getTotalExpenseAmounByMonthAndUser(String month, String username) {
+	@Cacheable(value = "expenses_month_v2", key = "#username + '_' + #month")
+	public BigDecimal getTotalExpenseAmounByMonthAndUser(String month, String username) {
 
 		try {
 			int monthNumber = java.time.Month.valueOf(month.toUpperCase()).getValue();
@@ -326,8 +329,8 @@ public class ExpenseService {
 	}
 
 	// Redis
-	@Cacheable(value = "expenses_year", key = "#username + '_' + #year")
-	public Double getTotalExpenseAmounByYearAndUser(Integer year, String username) {
+	@Cacheable(value = "expenses_year_v2", key = "#username + '_' + #year")
+	public BigDecimal getTotalExpenseAmounByYearAndUser(Integer year, String username) {
 		if (year == null) {
 			throw new BadRequestException("Year is required");
 		}

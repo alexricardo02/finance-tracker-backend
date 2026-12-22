@@ -5,6 +5,7 @@ import com.example.models.PaymentMethod;
 import com.fasterxml.jackson.annotation.JsonFormat;
 import jakarta.validation.constraints.*;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class TransactionImportRowDTO {
@@ -15,7 +16,8 @@ public class TransactionImportRowDTO {
 
     @NotNull @Positive
     @DecimalMax(value = "1000000000000", message = "Amount is too large")
-    private Double amount;
+    @Digits(integer = 20, fraction = 4, message = "Amount must have at most 4 decimal places")
+    private BigDecimal amount;
 
     @NotBlank
     @SupportedCurrency
@@ -36,8 +38,8 @@ public class TransactionImportRowDTO {
 
     public String getKind() { return kind; }
     public void setKind(String kind) { this.kind = kind; }
-    public Double getAmount() { return amount; }
-    public void setAmount(Double amount) { this.amount = amount; }
+    public BigDecimal getAmount() { return amount; }
+    public void setAmount(BigDecimal amount) { this.amount = amount; }
     public String getCurrency() { return currency; }
     public void setCurrency(String currency) { this.currency = currency; }
     public LocalDate getDate() { return date; }

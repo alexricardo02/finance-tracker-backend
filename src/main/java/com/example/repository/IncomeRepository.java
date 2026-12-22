@@ -1,5 +1,6 @@
 package com.example.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.springframework.data.jpa.repository.Modifying;
 
@@ -39,35 +40,35 @@ public interface IncomeRepository extends JpaRepository<Income, Integer>, JpaSpe
 		                "WHERE c.name = :incomeTypeName AND i.user_id = :userId AND i.deleted_at IS NULL",
 		        nativeQuery = true
 		        )
-		Double getTotalIncomeAmountByTypeAndUser(@Param("incomeTypeName") String incomeTypeName, @Param("userId") Integer userId);
+		BigDecimal getTotalIncomeAmountByTypeAndUser(@Param("incomeTypeName") String incomeTypeName, @Param("userId") Integer userId);
 		
 				@Query(
 		        value = "SELECT COALESCE(SUM(COALESCE(i.amount_primary_currency, i.amount)), 0) FROM incomes i " +
 		                "WHERE EXTRACT(MONTH FROM i.date) = :monthNumber AND i.user_id = :userId AND i.deleted_at IS NULL",
 		        nativeQuery = true
 		        )
-		Double getTotalIncomeAmountByMonthAndUser(@Param("monthNumber") Integer monthNumber, @Param("userId") Integer userId);
+		BigDecimal getTotalIncomeAmountByMonthAndUser(@Param("monthNumber") Integer monthNumber, @Param("userId") Integer userId);
 		
 		@Query(
 		        value = "SELECT COALESCE(SUM(COALESCE(i.amount_primary_currency, i.amount)), 0) FROM incomes i " +
 		                "WHERE EXTRACT(YEAR FROM i.date) = :year AND i.user_id = :userId AND i.deleted_at IS NULL",
 		        nativeQuery = true
 		        )
-		Double getTotalIncomeAmountByYearAndUser(@Param("year") Integer year, @Param("userId") Integer userId);
+		BigDecimal getTotalIncomeAmountByYearAndUser(@Param("year") Integer year, @Param("userId") Integer userId);
 				
 		@Query(
 		        value = "SELECT COALESCE(SUM(COALESCE(i.amount_primary_currency, i.amount)), 0) FROM incomes i " +
 		                "WHERE EXTRACT(DAY FROM i.date) = :day AND i.user_id = :userId AND i.deleted_at IS NULL",
 		        nativeQuery = true
 		        )
-		Double getTotalIncomeAmountByDayAndUser(@Param("day") Integer day, @Param("userId") Integer userId);
+		BigDecimal getTotalIncomeAmountByDayAndUser(@Param("day") Integer day, @Param("userId") Integer userId);
 				
 		@Query(
 		        value = "SELECT COALESCE(SUM(COALESCE(i.amount_primary_currency, i.amount)), 0) FROM incomes i " +
 		                "WHERE i.date BETWEEN :startDate AND :endDate AND i.user_id = :userId AND i.deleted_at IS NULL",
 		        nativeQuery = true
 		        )
-		Double getTotalIncomeAmountBetweenAndUser(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("userId") Integer userId);
+		BigDecimal getTotalIncomeAmountBetweenAndUser(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("userId") Integer userId);
 
 		@Modifying
 		@Query(value = "DELETE FROM incomes WHERE user_id = :userId", nativeQuery = true)

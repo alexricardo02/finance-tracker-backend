@@ -24,6 +24,7 @@ import org.mockito.junit.jupiter.MockitoSettings;
 import org.mockito.quality.Strictness;
 import org.springframework.data.jpa.domain.Specification;
 
+import java.math.BigDecimal;
 import java.io.ByteArrayInputStream;
 import java.time.LocalDate;
 import java.util.Date;
@@ -62,13 +63,13 @@ class ExportServiceXlsxPdfTest {
         Category category = new Category("Salary", "income", user);
         Income income = new Income();
         income.setIncomeId(1);
-        income.setAmount(1200.0);
+        income.setAmount(new BigDecimal("1200.0"));
         income.setCurrency("USD");
         income.setDate(LocalDate.of(2026, 7, 10));
         income.setCategory(category);
         income.setDescription("July paycheck");
         income.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
-        income.setAmountPrimaryCurrency(1200.0);
+        income.setAmountPrimaryCurrency(new BigDecimal("1200.0"));
         return income;
     }
 
@@ -76,13 +77,13 @@ class ExportServiceXlsxPdfTest {
         Category category = new Category("Food", "expense", user);
         Expense expense = new Expense();
         expense.setExpenseID(2);
-        expense.setExpenseAmount(45.5);
+        expense.setExpenseAmount(new BigDecimal("45.5"));
         expense.setCurrency("USD");
         expense.setExpenseDate(LocalDate.of(2026, 7, 12));
         expense.setCategory(category);
         expense.setExpenseDescription("Groceries");
         expense.setPaymentMethod(PaymentMethod.CASH);
-        expense.setAmountPrimaryCurrency(45.5);
+        expense.setAmountPrimaryCurrency(new BigDecimal("45.5"));
         return expense;
     }
 

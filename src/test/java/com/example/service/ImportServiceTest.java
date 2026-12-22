@@ -18,6 +18,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
@@ -52,7 +53,7 @@ class ImportServiceTest {
     private TransactionImportRowDTO row(String kind, double amount, String category) {
         TransactionImportRowDTO row = new TransactionImportRowDTO();
         row.setKind(kind);
-        row.setAmount(amount);
+        row.setAmount(BigDecimal.valueOf(amount));
         row.setCurrency("USD");
         row.setDate(LocalDate.of(2026, 7, 1));
         row.setCategoryName(category);

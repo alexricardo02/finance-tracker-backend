@@ -4,12 +4,13 @@ import com.fasterxml.jackson.annotation.JsonFormat;
 
 import jakarta.validation.constraints.NotNull;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 public class ExpenseResponseDTO {
 
 	private Integer id;
-	private Double amount;
+	private BigDecimal amount;
 	private String currency;
 	@JsonFormat(pattern = "yyyy-MM-dd")
 	private LocalDate date;
@@ -19,15 +20,15 @@ public class ExpenseResponseDTO {
 	@NotNull(message = "Payment method is mandatory")
     private PaymentMethod paymentMethod;
 	private Integer userId;
-	private Double amountPrimaryCurrency;
+	private BigDecimal amountPrimaryCurrency;
 	private String primaryCurrency;
 
 	public ExpenseResponseDTO() {
 		super();
 	}
 
-	public Double getAmountPrimaryCurrency() { return amountPrimaryCurrency; }
-	public void setAmountPrimaryCurrency(Double amountPrimaryCurrency) { this.amountPrimaryCurrency = amountPrimaryCurrency; }
+	public BigDecimal getAmountPrimaryCurrency() { return amountPrimaryCurrency; }
+	public void setAmountPrimaryCurrency(BigDecimal amountPrimaryCurrency) { this.amountPrimaryCurrency = amountPrimaryCurrency; }
 	public String getPrimaryCurrency() { return primaryCurrency; }
 	public void setPrimaryCurrency(String primaryCurrency) { this.primaryCurrency = primaryCurrency; }
 	
@@ -63,11 +64,11 @@ public class ExpenseResponseDTO {
 		this.id = id;
 	}
 
-	public Double getAmount() {
+	public BigDecimal getAmount() {
 		return amount;
 	}
 
-	public void setAmount(Double amount) {
+	public void setAmount(BigDecimal amount) {
 		this.amount = amount;
 	}
 

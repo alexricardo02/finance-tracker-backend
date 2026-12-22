@@ -15,6 +15,7 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import java.math.BigDecimal;
 import java.util.List;
 import com.example.repository.CategoryRepository;
 import com.example.repository.IncomeRepository;
@@ -68,7 +69,7 @@ class IncomeServiceTest {
 
         income = new Income();
         income.setIncomeId(10);
-        income.setAmount(233.0);
+        income.setAmount(new BigDecimal("233.0"));
         income.setCurrency("USD");
         income.setDate(LocalDate.of(2026, 7, 5));
         income.setCategory(category);
@@ -79,7 +80,7 @@ class IncomeServiceTest {
     @Test
     void saveIncome_success() {
         IncomeRequestDTO dto = new IncomeRequestDTO();
-        dto.setAmount(233.0);
+        dto.setAmount(new BigDecimal("233.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.of(2026, 7, 5));
         dto.setCategoryId(6);
@@ -93,7 +94,7 @@ class IncomeServiceTest {
         IncomeResponseDTO result = incomeService.saveIncome(dto, "john");
 
         assertThat(result.getIncomeId()).isEqualTo(10);
-        assertThat(result.getAmount()).isEqualTo(233.0);
+        assertThat(result.getAmount()).isEqualByComparingTo("233.0");
         verify(cacheService).evictUserFinancialCache("john");
     }
 
@@ -109,7 +110,7 @@ class IncomeServiceTest {
     @Test
     void saveIncome_categoryIdNull_throwsBadRequestException() {
         IncomeRequestDTO dto = new IncomeRequestDTO();
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCategoryId(null);
 
         assertThatThrownBy(() -> incomeService.saveIncome(dto, "john"))
@@ -119,7 +120,7 @@ class IncomeServiceTest {
     @Test
     void saveIncome_categoryNotFound_throwsResourceNotFoundException() {
         IncomeRequestDTO dto = new IncomeRequestDTO();
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCategoryId(999);
 
         when(categoryRepository.findById(999)).thenReturn(Optional.empty());
@@ -186,7 +187,7 @@ class IncomeServiceTest {
     @Test
     void updateIncome_success() {
         IncomeRequestDTO dto = new IncomeRequestDTO();
-        dto.setAmount(500.0);
+        dto.setAmount(new BigDecimal("500.0"));
         dto.setDate(LocalDate.of(2026, 8, 1));
         dto.setDescription("updated");
         dto.setCurrency("EUR");
@@ -227,11 +228,11 @@ class IncomeServiceTest {
     @Test
     void getTotalIncomeAmountByMonth_validMonth_returnsAmount() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(incomeRepository.getTotalIncomeAmountByMonthAndUser(7, 1)).thenReturn(1000.0);
+        when(incomeRepository.getTotalIncomeAmountByMonthAndUser(7, 1)).thenReturn(new BigDecimal("1000.0"));
 
-        Double result = incomeService.getTotalIncomeAmountByMonth("JULY", "john");
+        BigDecimal result = incomeService.getTotalIncomeAmountByMonth("JULY", "john");
 
-        assertThat(result).isEqualTo(1000.0);
+        assertThat(result).isEqualByComparingTo("1000.0");
     }
 
     @Test
@@ -245,9 +246,9 @@ class IncomeServiceTest {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
         when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(null);
 
-        Double result = incomeService.getTotalIncomesLast7DaysInclusive(LocalDate.now(), "john");
+        BigDecimal result = incomeService.getTotalIncomesLast7DaysInclusive(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(0.0);
+        assertThat(result).isEqualByComparingTo("0.0");
     }
 
     @Test
@@ -277,21 +278,21 @@ class IncomeServiceTest {
     @Test
     void getTotalIncomeAmountByType_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(incomeRepository.getTotalIncomeAmountByTypeAndUser("Salary", 1)).thenReturn(2500.0);
+        when(incomeRepository.getTotalIncomeAmountByTypeAndUser("Salary", 1)).thenReturn(new BigDecimal("2500.0"));
 
-        Double result = incomeService.getTotalIncomeAmountByType("Salary", "john");
+        BigDecimal result = incomeService.getTotalIncomeAmountByType("Salary", "john");
 
-        assertThat(result).isEqualTo(2500.0);
+        assertThat(result).isEqualByComparingTo("2500.0");
     }
 
     @Test
     void getTotalIncomesLastMonths_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(1200.0);
+        when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("1200.0"));
 
-        Double result = incomeService.getTotalIncomesLastMonths(LocalDate.now(), "john");
+        BigDecimal result = incomeService.getTotalIncomesLastMonths(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(1200.0);
+        assertThat(result).isEqualByComparingTo("1200.0");
     }
 
     @Test
@@ -299,49 +300,49 @@ class IncomeServiceTest {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
         when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(null);
 
-        Double result = incomeService.getTotalIncomesLastMonths(LocalDate.now(), "john");
+        BigDecimal result = incomeService.getTotalIncomesLastMonths(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(0.0);
+        assertThat(result).isEqualByComparingTo("0.0");
     }
 
     @Test
     void getTotalIncomesLast3Months_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(3600.0);
+        when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("3600.0"));
 
-        Double result = incomeService.getTotalIncomesLast3Months(LocalDate.now(), "john");
+        BigDecimal result = incomeService.getTotalIncomesLast3Months(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(3600.0);
+        assertThat(result).isEqualByComparingTo("3600.0");
     }
 
     @Test
     void getTotalIncomesLast6Months_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(7200.0);
+        when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("7200.0"));
 
-        Double result = incomeService.getTotalIncomesLast6Months(LocalDate.now(), "john");
+        BigDecimal result = incomeService.getTotalIncomesLast6Months(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(7200.0);
+        assertThat(result).isEqualByComparingTo("7200.0");
     }
 
     @Test
     void getTotalIncomesLastYear_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(14400.0);
+        when(incomeRepository.getTotalIncomeAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("14400.0"));
 
-        Double result = incomeService.getTotalIncomesLastYear(LocalDate.now(), "john");
+        BigDecimal result = incomeService.getTotalIncomesLastYear(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(14400.0);
+        assertThat(result).isEqualByComparingTo("14400.0");
     }
 
     @Test
     void getTotalIncomeAmounByDay_validDay_returnsAmount() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(incomeRepository.getTotalIncomeAmountByDayAndUser(10, 1)).thenReturn(350.0);
+        when(incomeRepository.getTotalIncomeAmountByDayAndUser(10, 1)).thenReturn(new BigDecimal("350.0"));
 
-        Double result = incomeService.getTotalIncomeAmounByDay(10, "john");
+        BigDecimal result = incomeService.getTotalIncomeAmounByDay(10, "john");
 
-        assertThat(result).isEqualTo(350.0);
+        assertThat(result).isEqualByComparingTo("350.0");
     }
 
     @Test
@@ -357,11 +358,11 @@ class IncomeServiceTest {
     @Test
     void getTotalIncomeAmountByYear_validYear_returnsAmount() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(incomeRepository.getTotalIncomeAmountByYearAndUser(2026, 1)).thenReturn(20000.0);
+        when(incomeRepository.getTotalIncomeAmountByYearAndUser(2026, 1)).thenReturn(new BigDecimal("20000.0"));
 
-        double result = incomeService.getTotalIncomeAmountByYear(2026, "john");
+        BigDecimal result = incomeService.getTotalIncomeAmountByYear(2026, "john");
 
-        assertThat(result).isEqualTo(20000.0);
+        assertThat(result).isEqualByComparingTo("20000.0");
     }
 
     @Test

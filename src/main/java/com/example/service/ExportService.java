@@ -101,9 +101,9 @@ public class ExportService {
               .append(escapeCsv(r.getCategory())).append(",")
               .append(escapeCsv(r.getDescription())).append(",")
               .append(r.getPaymentMethod()).append(",")
-              .append(r.getAmount()).append(",")
+              .append(Money.withoutPadding(r.getAmount())).append(",")
               .append(r.getCurrency()).append(",")
-              .append(r.getAmountPrimaryCurrency()).append(",")
+              .append(Money.withoutPadding(r.getAmountPrimaryCurrency())).append(",")
               .append(r.getPrimaryCurrency()).append("\n");
         }
         return sb.toString().getBytes(StandardCharsets.UTF_8);
@@ -141,9 +141,9 @@ public class ExportService {
                 row.createCell(2).setCellValue(r.getCategory());
                 row.createCell(3).setCellValue(r.getDescription() != null ? r.getDescription() : "");
                 row.createCell(4).setCellValue(r.getPaymentMethod());
-                row.createCell(5).setCellValue(r.getAmount());
+                row.createCell(5).setCellValue(r.getAmount().doubleValue());
                 row.createCell(6).setCellValue(r.getCurrency());
-                row.createCell(7).setCellValue(r.getAmountPrimaryCurrency() != null ? r.getAmountPrimaryCurrency() : 0);
+                row.createCell(7).setCellValue(r.getAmountPrimaryCurrency() != null ? r.getAmountPrimaryCurrency().doubleValue() : 0);
                 row.createCell(8).setCellValue(r.getPrimaryCurrency());
             }
             for (int i = 0; i < headers.length; i++) sheet.autoSizeColumn(i);

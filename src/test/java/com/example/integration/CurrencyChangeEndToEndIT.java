@@ -11,6 +11,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 
@@ -71,7 +72,7 @@ class CurrencyChangeEndToEndIT extends AbstractIntegrationTest {
         // Default primary currency is USD; 100 USD → 100 USD (rate = 1.0)
         List<Income> initialIncomes = findIncomesForUser(reg.getUsername());
         assertThat(initialIncomes).hasSize(1);
-        assertThat(initialIncomes.get(0).getAmountPrimaryCurrency()).isEqualTo(100.0);
+        assertThat(initialIncomes.get(0).getAmountPrimaryCurrency()).isEqualByComparingTo("100.0");
 
         stubFrankfurter("USD", "EUR", "2026-07-01", 0.9);
 
@@ -97,7 +98,7 @@ class CurrencyChangeEndToEndIT extends AbstractIntegrationTest {
         await().atMost(10, TimeUnit.SECONDS).untilAsserted(() -> {
             List<Income> updatedIncomes = findIncomesForUser(reg.getUsername());
             assertThat(updatedIncomes).hasSize(1);
-            assertThat(updatedIncomes.get(0).getAmountPrimaryCurrency()).isEqualTo(90.0);
+            assertThat(updatedIncomes.get(0).getAmountPrimaryCurrency()).isEqualByComparingTo("90.0");
         });
     }
 
