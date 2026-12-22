@@ -9,6 +9,9 @@ import jakarta.persistence.*;
 })
 public class Category {
 
+    // Shown for transactions without a category.
+    public static final String MISSING_LABEL = "Sin Categoría";
+
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name="category_id", nullable = false)

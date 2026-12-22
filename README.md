@@ -19,7 +19,7 @@ A production-grade RESTful API for personal finance tracking, built with a focus
 - [System Design](#-system-design)
 - [Tech Stack](#-tech-stack)
 - [Project Structure](#-project-structure)
-- [API Reference](#-api-reference)
+- [API Reference](#api-reference)
 - [Setup & Installation](#-setup--installation)
 - [Environment Variables](#-environment-variables)
 - [Roadmap](#-roadmap)
@@ -41,6 +41,7 @@ A production-grade RESTful API for personal finance tracking, built with a focus
 - **Global exception handling** — consistent JSON error responses, no stack traces leaked to clients
 - **Circuit breakers and retries** (Resilience4j) around external exchange-rate providers, with safe fallbacks
 - **Native SQL aggregations** for totals by day/month/year/date range, computed at the database layer
+- **Summary endpoint** — exact totals, balance, and breakdowns for any filter in a single request, whatever the number of transactions
 
 ## System Design
  
@@ -74,6 +75,43 @@ A production-grade RESTful API for personal finance tracking, built with a focus
  
 --- 
  
+## API Reference
+
+All amounts are stored as `numeric(24,4)` and returned as JSON numbers. Requests accept at most 4 decimal places.
+
+### `GET /api/summary`
+
+Totals of the authenticated user, in their primary currency. The result is computed in SQL and is not cached, so it reflects a new transaction immediately.
+
+| Parameter | Description |
+|---|---|
+| `startDate`, `endDate` | ISO dates (`2026-12-22`), both inclusive |
+| `categoryId` | Only this category |
+| `paymentMethod` | `CASH`, `CREDIT_CARD`, `DEBIT_CARD`, `BANK_TRANSFER` or `OTHER` |
+| `type` | `INCOME` or `EXPENSE`. Both are included when absent |
+
+All parameters are optional. An invalid value returns `400`, and a request without a valid token returns `401`.
+
+```json
+{
+  "primaryCurrency": "EUR",
+  "totalIncome": 1234.5,
+  "totalExpense": 1000.0,
+  "balance": 234.5,
+  "incomeByCategory": [{ "category": "Salary", "total": 1234.5 }],
+  "expenseByCategory": [{ "category": "Food", "total": 1000.0 }],
+  "expenseByPaymentMethod": [{ "paymentMethod": "CREDIT_CARD", "total": 1000.0 }],
+  "monthly": [{ "month": "2026-12", "income": 1234.5, "expense": 1000.0 }],
+  "daily": [{ "date": "2026-12-22", "income": 1234.5, "expense": 1000.0 }]
+}
+```
+
+- `monthly` and `daily` are in ascending order and only contain periods with transactions.
+- The category and payment method lists are sorted by total, highest first. Categories with the same name are merged.
+- Transactions without a category appear as `Sin Categoría`, as in the list endpoints.
+- Expenses without a payment method are counted as `OTHER` in `expenseByPaymentMethod`. The filter `paymentMethod=OTHER` only matches expenses stored as `OTHER`, here and in the list endpoints, so its total can be lower than the one shown in the breakdown.
+- A user with no matching transactions gets zeros and empty arrays.
+
 ## Setup & Installation
  
 ### Prerequisites

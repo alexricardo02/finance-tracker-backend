@@ -68,7 +68,7 @@ public class ExpenseService {
 			dto.setCategoryId(expense.getCategory().getCategoryId());
 			dto.setCategoryName(expense.getCategory().getName());
 		} else {
-			dto.setCategoryName("Sin Categoría");
+			dto.setCategoryName(Category.MISSING_LABEL);
 		}
 
 		dto.setDescription(expense.getExpenseDescription());

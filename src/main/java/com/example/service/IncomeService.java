@@ -67,7 +67,7 @@ public class IncomeService {
 			dto.setCategoryId(income.getCategory().getCategoryId());
 			dto.setCategoryName(income.getCategory().getName());
 		} else {
-			dto.setCategoryName("Sin Categoría");
+			dto.setCategoryName(Category.MISSING_LABEL);
 		}
 		
 		dto.setDescription(income.getDescription());
