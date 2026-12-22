@@ -2,7 +2,9 @@ package com.example.dataTransferObjects;
 
 import com.example.validation.SupportedCurrency;
 import jakarta.validation.constraints.DecimalMax;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Size;
+import java.math.BigDecimal;
 import java.time.LocalDate;
 
 import com.example.models.PaymentMethod;
@@ -15,7 +17,8 @@ public class IncomeRequestDTO {
 	@NotNull(message = "Amount is required")
 	@Positive(message = "The income amount must be positive")
 	@DecimalMax(value = "1000000000000", message = "Amount is too large")
-    private Double amount;
+	@Digits(integer = 20, fraction = 4, message = "Amount must have at most 4 decimal places")
+    private BigDecimal amount;
 	
 	@NotNull
 	@SupportedCurrency
@@ -48,11 +51,11 @@ public class IncomeRequestDTO {
 		this.currency = currency;
 	}
 
-	public Double getAmount() {
+	public BigDecimal getAmount() {
 		return amount;
 	}
 
-	public void setAmount(Double amount) {
+	public void setAmount(BigDecimal amount) {
 		this.amount = amount;
 	}
 

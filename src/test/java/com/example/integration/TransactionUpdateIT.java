@@ -1,7 +1,6 @@
 package com.example.integration;
 
 import com.fasterxml.jackson.databind.JsonNode;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpMethod;
 
@@ -21,7 +20,6 @@ class TransactionUpdateIT extends AbstractApiIntegrationTest {
         assertThat(updated.get("amountPrimaryCurrency").asDouble()).isEqualTo(100.0);
     }
 
-    @Disabled("BUG-9: updateExpense does not store the new currency")
     @Test
     void updateExpense_newCurrency_storesCurrencyAndConvertsAmount() {
         ApiUser user = newUser();

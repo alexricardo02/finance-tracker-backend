@@ -11,7 +11,6 @@ import com.example.repository.IncomeRepository;
 import com.example.repository.UserRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.PersistenceContext;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -20,6 +19,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.Date;
@@ -60,8 +60,8 @@ class TransactionRepositoryIT extends AbstractIntegrationTest {
     private Income income(User owner, double amount, Double primary, LocalDate date, Instant deletedAt) {
         Income income = new Income();
         income.setUser(owner);
-        income.setAmount(amount);
-        income.setAmountPrimaryCurrency(primary);
+        income.setAmount(BigDecimal.valueOf(amount));
+        income.setAmountPrimaryCurrency(primary == null ? null : BigDecimal.valueOf(primary));
         income.setCurrency("USD");
         income.setDate(date);
         income.setCategory(category);
@@ -73,8 +73,8 @@ class TransactionRepositoryIT extends AbstractIntegrationTest {
     private Expense expense(User owner, double amount, Double primary, LocalDate date, Instant deletedAt) {
         Expense expense = new Expense();
         expense.setUser(owner);
-        expense.setExpenseAmount(amount);
-        expense.setAmountPrimaryCurrency(primary);
+        expense.setExpenseAmount(BigDecimal.valueOf(amount));
+        expense.setAmountPrimaryCurrency(primary == null ? null : BigDecimal.valueOf(primary));
         expense.setCurrency("USD");
         expense.setExpenseDate(date);
         expense.setCategory(category);
@@ -88,7 +88,7 @@ class TransactionRepositoryIT extends AbstractIntegrationTest {
         income(user, 100, 50.0, JUL_15, null);
         income(user, 30, null, JUL_15, null);
 
-        assertThat(incomes.getTotalIncomeAmountByMonthAndUser(7, user.getUserId())).isEqualTo(80.0);
+        assertThat(incomes.getTotalIncomeAmountByMonthAndUser(7, user.getUserId())).isEqualByComparingTo("80.0");
     }
 
     @Test
@@ -98,11 +98,11 @@ class TransactionRepositoryIT extends AbstractIntegrationTest {
         income(other, 900, 900.0, JUL_15, null);
 
         int id = user.getUserId();
-        assertThat(incomes.getTotalIncomeAmountByMonthAndUser(7, id)).isEqualTo(100.0);
-        assertThat(incomes.getTotalIncomeAmountByYearAndUser(2026, id)).isEqualTo(100.0);
-        assertThat(incomes.getTotalIncomeAmountByDayAndUser(15, id)).isEqualTo(100.0);
-        assertThat(incomes.getTotalIncomeAmountBetweenAndUser(JUL_15, JUL_15, id)).isEqualTo(100.0);
-        assertThat(incomes.getTotalIncomeAmountByTypeAndUser(category.getName(), id)).isEqualTo(100.0);
+        assertThat(incomes.getTotalIncomeAmountByMonthAndUser(7, id)).isEqualByComparingTo("100.0");
+        assertThat(incomes.getTotalIncomeAmountByYearAndUser(2026, id)).isEqualByComparingTo("100.0");
+        assertThat(incomes.getTotalIncomeAmountByDayAndUser(15, id)).isEqualByComparingTo("100.0");
+        assertThat(incomes.getTotalIncomeAmountBetweenAndUser(JUL_15, JUL_15, id)).isEqualByComparingTo("100.0");
+        assertThat(incomes.getTotalIncomeAmountByTypeAndUser(category.getName(), id)).isEqualByComparingTo("100.0");
         assertThat(incomes.findByIncomeTypeNameAndUser(category.getName(), id)).hasSize(1);
     }
 
@@ -120,9 +120,9 @@ class TransactionRepositoryIT extends AbstractIntegrationTest {
         income(user, 7, 7.0, AUG_20, null);
 
         int id = user.getUserId();
-        assertThat(incomes.getTotalIncomeAmountByMonthAndUser(8, id)).isEqualTo(7.0);
-        assertThat(incomes.getTotalIncomeAmountByYearAndUser(2027, id)).isEqualTo(7.0);
-        assertThat(incomes.getTotalIncomeAmountByDayAndUser(20, id)).isEqualTo(7.0);
+        assertThat(incomes.getTotalIncomeAmountByMonthAndUser(8, id)).isEqualByComparingTo("7.0");
+        assertThat(incomes.getTotalIncomeAmountByYearAndUser(2027, id)).isEqualByComparingTo("7.0");
+        assertThat(incomes.getTotalIncomeAmountByDayAndUser(20, id)).isEqualByComparingTo("7.0");
     }
 
     @Test
@@ -133,18 +133,17 @@ class TransactionRepositoryIT extends AbstractIntegrationTest {
         expense(other, 900, 900.0, JUL_15, null);
 
         int id = user.getUserId();
-        assertThat(expenses.getTotalExpenseAmountByMonthAndUser(7, id)).isEqualTo(140.0);
-        assertThat(expenses.getTotalExpenseAmountByYearAndUser(2026, id)).isEqualTo(140.0);
-        assertThat(expenses.getTotalExpenseAmountByDayAndUser(15, id)).isEqualTo(140.0);
-        assertThat(expenses.getTotalExpenseAmountBetweenAndUser(JUL_15, JUL_15, id)).isEqualTo(140.0);
+        assertThat(expenses.getTotalExpenseAmountByMonthAndUser(7, id)).isEqualByComparingTo("140.0");
+        assertThat(expenses.getTotalExpenseAmountByYearAndUser(2026, id)).isEqualByComparingTo("140.0");
+        assertThat(expenses.getTotalExpenseAmountByDayAndUser(15, id)).isEqualByComparingTo("140.0");
+        assertThat(expenses.getTotalExpenseAmountBetweenAndUser(JUL_15, JUL_15, id)).isEqualByComparingTo("140.0");
     }
 
-    @Disabled("BUG-18: expense by-type queries filter on expenses.type, which the entity never populates")
     @Test
     void expenseTotalByType_matchesTheCategoryOfTheExpense() {
         expense(user, 100, 100.0, JUL_15, null);
 
-        assertThat(expenses.getTotalExpenseAmountByTypeAndUser(category.getName(), user.getUserId())).isEqualTo(100.0);
+        assertThat(expenses.getTotalExpenseAmountByTypeAndUser(category.getName(), user.getUserId())).isEqualByComparingTo("100.0");
         assertThat(expenses.findByExpenseTypeNameAndUser(category.getName(), user.getUserId())).hasSize(1);
     }
 

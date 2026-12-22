@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
@@ -39,7 +40,7 @@ class IncomeControllerTest {
 
         sampleResponse = new IncomeResponseDTO();
         sampleResponse.setIncomeId(20);
-        sampleResponse.setAmount(1500.0);
+        sampleResponse.setAmount(new BigDecimal("1500.0"));
         sampleResponse.setCurrency("USD");
         sampleResponse.setDate(LocalDate.of(2026, 7, 1));
     }
@@ -49,7 +50,7 @@ class IncomeControllerTest {
     @Test
     void createIncome_validRequest_delegatesToServiceAndReturnsDTO() {
         IncomeRequestDTO request = new IncomeRequestDTO();
-        request.setAmount(1500.0);
+        request.setAmount(new BigDecimal("1500.0"));
         request.setCurrency("USD");
         request.setDate(LocalDate.of(2026, 7, 1));
         request.setCategoryId(3);
@@ -59,7 +60,7 @@ class IncomeControllerTest {
         IncomeResponseDTO result = incomeController.createIncome(principal, request);
 
         assertThat(result.getIncomeId()).isEqualTo(20);
-        assertThat(result.getAmount()).isEqualTo(1500.0);
+        assertThat(result.getAmount()).isEqualByComparingTo("1500.0");
         verify(incomeService).saveIncome(request, "john");
     }
 
@@ -118,7 +119,7 @@ class IncomeControllerTest {
     @Test
     void updateIncome_ownedByRequester_returnsUpdatedDTO() {
         IncomeRequestDTO request = new IncomeRequestDTO();
-        request.setAmount(2000.0);
+        request.setAmount(new BigDecimal("2000.0"));
         request.setCurrency("USD");
         request.setDate(LocalDate.of(2026, 8, 1));
         request.setCategoryId(3);
@@ -126,12 +127,12 @@ class IncomeControllerTest {
 
         IncomeResponseDTO updated = new IncomeResponseDTO();
         updated.setIncomeId(20);
-        updated.setAmount(2000.0);
+        updated.setAmount(new BigDecimal("2000.0"));
         when(incomeService.updateIncome(20, request, "john")).thenReturn(updated);
 
         IncomeResponseDTO result = incomeController.updateIncome(principal, 20, request);
 
-        assertThat(result.getAmount()).isEqualTo(2000.0);
+        assertThat(result.getAmount()).isEqualByComparingTo("2000.0");
         verify(incomeService).updateIncome(20, request, "john");
     }
 
@@ -170,12 +171,12 @@ class IncomeControllerTest {
     // ── total-month ───────────────────────────────────────────────────────────
 
     @Test
-    void getTotalByMonth_delegatesToService_returnsDouble() {
-        when(incomeService.getTotalIncomeAmountByMonth("JULY", "john")).thenReturn(3000.0);
+    void getTotalByMonth_delegatesToService_returnsTotal() {
+        when(incomeService.getTotalIncomeAmountByMonth("JULY", "john")).thenReturn(new BigDecimal("3000.0"));
 
-        Double result = incomeController.getTotalByMonth(principal, "JULY");
+        BigDecimal result = incomeController.getTotalByMonth(principal, "JULY");
 
-        assertThat(result).isEqualTo(3000.0);
+        assertThat(result).isEqualByComparingTo("3000.0");
         verify(incomeService).getTotalIncomeAmountByMonth("JULY", "john");
     }
 }

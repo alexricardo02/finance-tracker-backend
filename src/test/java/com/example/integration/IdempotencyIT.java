@@ -10,6 +10,7 @@ import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
@@ -108,7 +109,7 @@ class IdempotencyIT extends AbstractIntegrationTest {
         // The UNIQUE constraint on (user_id, idempotency_key) is what ensures only
         // one row is created when two concurrent requests race through the filter.
         long rowsForUser = incomeRepository.findByUserUsername(reg.getUsername()).stream()
-                .filter(i -> i.getAmount() == 100.0)
+                .filter(i -> i.getAmount().compareTo(new BigDecimal("100.0")) == 0)
                 .count();
         assertThat(rowsForUser).isEqualTo(1);
 

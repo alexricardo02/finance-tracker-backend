@@ -59,7 +59,7 @@ public class ImportService {
                     income.setCategory(category);
                     income.setPaymentMethod(row.getPaymentMethod());
                     income.setUser(user);
-                    income.setAmountPrimaryCurrency(row.getAmount() * rate);
+                    income.setAmountPrimaryCurrency(Money.convert(row.getAmount(), rate));
                     incomesToSave.add(income);
                 } else {
                     Expense expense = new Expense();
@@ -70,7 +70,7 @@ public class ImportService {
                     expense.setCategory(category);
                     expense.setPaymentMethod(row.getPaymentMethod());
                     expense.setUser(user);
-                    expense.setAmountPrimaryCurrency(row.getAmount() * rate);
+                    expense.setAmountPrimaryCurrency(Money.convert(row.getAmount(), rate));
                     expensesToSave.add(expense);
                 }
             } catch (Exception e) {

@@ -15,12 +15,12 @@ import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.domain.Specification;
+import java.math.BigDecimal;
 import java.util.List;
 import com.example.repository.CategoryRepository;
 import com.example.repository.ExpenseRepository;
 import com.example.repository.UserRepository;
 import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -63,14 +63,14 @@ class ExpenseServiceTest {
         category = new Category("Food", "expense", user);
         category.setCategoryId(1);
 
-        expense = new Expense(20, 150.0, "USD", LocalDate.of(2026, 7, 5), category, "Expense", "lunch", PaymentMethod.DEBIT_CARD);
+        expense = new Expense(20, new BigDecimal("150.0"), "USD", LocalDate.of(2026, 7, 5), category, "Expense", "lunch", PaymentMethod.DEBIT_CARD);
         expense.setUser(user);
     }
 
     @Test
     void saveExpense_success() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(150.0);
+        dto.setAmount(new BigDecimal("150.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.of(2026, 7, 5));
         dto.setCategoryId(1);
@@ -83,7 +83,7 @@ class ExpenseServiceTest {
 
         ExpenseResponseDTO result = expenseService.saveExpense(dto, "john");
 
-        assertThat(result.getAmount()).isEqualTo(150.0);
+        assertThat(result.getAmount()).isEqualByComparingTo("150.0");
         verify(cacheService).evictUserFinancialCache("john");
         verify(cacheService).evictGlobalCache("all_expenses_types", "all");
     }
@@ -97,7 +97,7 @@ class ExpenseServiceTest {
     @Test
     void saveExpense_nullCategoryId_throwsBadRequestException() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCategoryId(null);
 
         assertThatThrownBy(() -> expenseService.saveExpense(dto, "john"))
@@ -107,7 +107,7 @@ class ExpenseServiceTest {
     @Test
     void saveExpense_categoryNotFound_throwsResourceNotFoundException() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCategoryId(999);
 
         when(categoryRepository.findById(999)).thenReturn(Optional.empty());
@@ -166,7 +166,7 @@ class ExpenseServiceTest {
     @Test
     void updateExpense_success() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(200.0);
+        dto.setAmount(new BigDecimal("200.0"));
         dto.setDate(LocalDate.of(2026, 8, 1));
         dto.setCategoryId(1);
         dto.setPaymentMethod(PaymentMethod.CASH);
@@ -183,11 +183,10 @@ class ExpenseServiceTest {
         assertThat(result).isNotNull();
     }
 
-    @Disabled("BUG-9: updateExpense does not store the new currency")
     @Test
     void updateExpense_newCurrency_storesCurrencyAndConvertedAmount() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(200.0);
+        dto.setAmount(new BigDecimal("200.0"));
         dto.setCurrency("EUR");
         dto.setDate(LocalDate.of(2026, 8, 1));
         dto.setCategoryId(1);
@@ -201,7 +200,7 @@ class ExpenseServiceTest {
         ExpenseResponseDTO result = expenseService.updateExpense(20, dto, "john");
 
         assertThat(result.getCurrency()).isEqualTo("EUR");
-        assertThat(result.getAmountPrimaryCurrency()).isEqualTo(300.0);
+        assertThat(result.getAmountPrimaryCurrency()).isEqualByComparingTo("300.0");
     }
 
     @Test
@@ -246,31 +245,31 @@ class ExpenseServiceTest {
     @Test
     void getTotalExpenseAmounByDayAndUser_validDay_returnsAmount() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountByDayAndUser(15, 1)).thenReturn(75.0);
+        when(expenseRepository.getTotalExpenseAmountByDayAndUser(15, 1)).thenReturn(new BigDecimal("75.0"));
 
-        Double result = expenseService.getTotalExpenseAmounByDayAndUser(15, "john");
+        BigDecimal result = expenseService.getTotalExpenseAmounByDayAndUser(15, "john");
 
-        assertThat(result).isEqualTo(75.0);
+        assertThat(result).isEqualByComparingTo("75.0");
     }
 
     @Test
     void getTotalExpenseAmounByMonthAndUser_validMonth_returnsAmount() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountByMonthAndUser(7, 1)).thenReturn(500.0);
+        when(expenseRepository.getTotalExpenseAmountByMonthAndUser(7, 1)).thenReturn(new BigDecimal("500.0"));
 
-        Double result = expenseService.getTotalExpenseAmounByMonthAndUser("JULY", "john");
+        BigDecimal result = expenseService.getTotalExpenseAmounByMonthAndUser("JULY", "john");
 
-        assertThat(result).isEqualTo(500.0);
+        assertThat(result).isEqualByComparingTo("500.0");
     }
 
     @Test
     void getTotalExpenseAmounByYearAndUser_validYear_returnsAmount() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountByYearAndUser(2026, 1)).thenReturn(5000.0);
+        when(expenseRepository.getTotalExpenseAmountByYearAndUser(2026, 1)).thenReturn(new BigDecimal("5000.0"));
 
-        Double result = expenseService.getTotalExpenseAmounByYearAndUser(2026, "john");
+        BigDecimal result = expenseService.getTotalExpenseAmounByYearAndUser(2026, "john");
 
-        assertThat(result).isEqualTo(5000.0);
+        assertThat(result).isEqualByComparingTo("5000.0");
     }
 
     @Test
@@ -311,21 +310,21 @@ class ExpenseServiceTest {
     @Test
     void getTotalExpenseAmountByTypeAndUser_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountByTypeAndUser("Food", 1)).thenReturn(300.0);
+        when(expenseRepository.getTotalExpenseAmountByTypeAndUser("Food", 1)).thenReturn(new BigDecimal("300.0"));
 
-        Double result = expenseService.getTotalExpenseAmountByTypeAndUser("Food", "john");
+        BigDecimal result = expenseService.getTotalExpenseAmountByTypeAndUser("Food", "john");
 
-        assertThat(result).isEqualTo(300.0);
+        assertThat(result).isEqualByComparingTo("300.0");
     }
 
     @Test
     void getTotalExpensesLast7DaysInclusiveAndUser_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(150.0);
+        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("150.0"));
 
-        Double result = expenseService.getTotalExpensesLast7DaysInclusiveAndUser(LocalDate.now(), "john");
+        BigDecimal result = expenseService.getTotalExpensesLast7DaysInclusiveAndUser(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(150.0);
+        assertThat(result).isEqualByComparingTo("150.0");
     }
 
     @Test
@@ -333,48 +332,48 @@ class ExpenseServiceTest {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
         when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(null);
 
-        Double result = expenseService.getTotalExpensesLast7DaysInclusiveAndUser(LocalDate.now(), "john");
+        BigDecimal result = expenseService.getTotalExpensesLast7DaysInclusiveAndUser(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(0.0);
+        assertThat(result).isEqualByComparingTo("0.0");
     }
 
     @Test
     void getTotalExpensesLastMonthsAndUser_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(450.0);
+        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("450.0"));
 
-        Double result = expenseService.getTotalExpensesLastMonthsAndUser(LocalDate.now(), "john");
+        BigDecimal result = expenseService.getTotalExpensesLastMonthsAndUser(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(450.0);
+        assertThat(result).isEqualByComparingTo("450.0");
     }
 
     @Test
     void getTotalExpensesLast3MonthsAndUser_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(900.0);
+        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("900.0"));
 
-        Double result = expenseService.getTotalExpensesLast3MonthsAndUser(LocalDate.now(), "john");
+        BigDecimal result = expenseService.getTotalExpensesLast3MonthsAndUser(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(900.0);
+        assertThat(result).isEqualByComparingTo("900.0");
     }
 
     @Test
     void getTotalExpensesLast6MonthsAndUser_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(1800.0);
+        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("1800.0"));
 
-        Double result = expenseService.getTotalExpensesLast6MonthsAndUser(LocalDate.now(), "john");
+        BigDecimal result = expenseService.getTotalExpensesLast6MonthsAndUser(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(1800.0);
+        assertThat(result).isEqualByComparingTo("1800.0");
     }
 
     @Test
     void getTotalExpensesLastYearAndUser_returnsValue() {
         when(userRepository.findByUsername("john")).thenReturn(Optional.of(user));
-        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(3600.0);
+        when(expenseRepository.getTotalExpenseAmountBetweenAndUser(any(), any(), eq(1))).thenReturn(new BigDecimal("3600.0"));
 
-        Double result = expenseService.getTotalExpensesLastYearAndUser(LocalDate.now(), "john");
+        BigDecimal result = expenseService.getTotalExpensesLastYearAndUser(LocalDate.now(), "john");
 
-        assertThat(result).isEqualTo(3600.0);
+        assertThat(result).isEqualByComparingTo("3600.0");
     }
 }

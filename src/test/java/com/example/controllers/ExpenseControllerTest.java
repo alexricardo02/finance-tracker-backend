@@ -15,6 +15,7 @@ import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 
+import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
@@ -40,7 +41,7 @@ class ExpenseControllerTest {
 
         sampleResponse = new ExpenseResponseDTO();
         sampleResponse.setId(10);
-        sampleResponse.setAmount(99.50);
+        sampleResponse.setAmount(new BigDecimal("99.50"));
         sampleResponse.setCurrency("USD");
         sampleResponse.setDate(LocalDate.of(2026, 7, 1));
     }
@@ -50,7 +51,7 @@ class ExpenseControllerTest {
     @Test
     void createExpense_validRequest_returnsCreatedResponseDTO() {
         ExpenseRequestDTO request = new ExpenseRequestDTO();
-        request.setAmount(99.50);
+        request.setAmount(new BigDecimal("99.50"));
         request.setDate(LocalDate.of(2026, 7, 1));
         request.setCategoryId(1);
         request.setPaymentMethod(PaymentMethod.CASH);
@@ -60,7 +61,7 @@ class ExpenseControllerTest {
         ExpenseResponseDTO result = expenseController.createExpense(principal, request);
 
         assertThat(result.getId()).isEqualTo(10);
-        assertThat(result.getAmount()).isEqualTo(99.50);
+        assertThat(result.getAmount()).isEqualByComparingTo("99.50");
         verify(expenseService).saveExpense(request, "john");
     }
 
@@ -100,19 +101,19 @@ class ExpenseControllerTest {
     @Test
     void updateExpense_ownedByRequester_returnsUpdatedDTO() {
         ExpenseRequestDTO request = new ExpenseRequestDTO();
-        request.setAmount(200.0);
+        request.setAmount(new BigDecimal("200.0"));
         request.setDate(LocalDate.of(2026, 8, 1));
         request.setCategoryId(2);
         request.setPaymentMethod(PaymentMethod.BANK_TRANSFER);
 
         ExpenseResponseDTO updated = new ExpenseResponseDTO();
         updated.setId(10);
-        updated.setAmount(200.0);
+        updated.setAmount(new BigDecimal("200.0"));
         when(expenseService.updateExpense(10, request, "john")).thenReturn(updated);
 
         ExpenseResponseDTO result = expenseController.updateExpense(principal, 10, request);
 
-        assertThat(result.getAmount()).isEqualTo(200.0);
+        assertThat(result.getAmount()).isEqualByComparingTo("200.0");
         verify(expenseService).updateExpense(10, request, "john");
     }
 
@@ -121,7 +122,7 @@ class ExpenseControllerTest {
         // WHY: IDOR — the service is the enforcement point. The controller passes
         // principal.getName() so the service can check ownership.
         ExpenseRequestDTO request = new ExpenseRequestDTO();
-        request.setAmount(50.0);
+        request.setAmount(new BigDecimal("50.0"));
         request.setDate(LocalDate.of(2026, 8, 1));
         request.setCategoryId(1);
         request.setPaymentMethod(PaymentMethod.CASH);

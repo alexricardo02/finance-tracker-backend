@@ -43,6 +43,7 @@ class EndpointSecurityIT extends AbstractApiIntegrationTest {
                 arguments(HttpMethod.DELETE, "/api/categories/1"),
                 arguments(HttpMethod.GET, "/api/exports/transactions"),
                 arguments(HttpMethod.POST, "/api/imports/transactions"),
+                arguments(HttpMethod.GET, "/api/summary"),
                 arguments(HttpMethod.GET, "/api/settings"),
                 arguments(HttpMethod.PUT, "/api/settings/currency"),
                 arguments(HttpMethod.GET, "/api/exchange-rate/usd-ars"),
@@ -88,6 +89,7 @@ class EndpointSecurityIT extends AbstractApiIntegrationTest {
         expectStatus(softly, HttpMethod.GET, "/api/exports/transactions?format=xlsx", user, null, 200);
         expectStatus(softly, HttpMethod.GET, "/api/exports/transactions?format=pdf", user, null, 200);
         expectStatus(softly, HttpMethod.POST, "/api/imports/transactions", user, importRow, 201);
+        expectStatus(softly, HttpMethod.GET, "/api/summary", user, null, 200);
         expectStatus(softly, HttpMethod.GET, "/api/settings", user, null, 200);
         expectStatus(softly, HttpMethod.PUT, "/api/settings/currency", user, Map.of("primaryCurrency", "USD"), 200);
         expectStatus(softly, HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null, 200);

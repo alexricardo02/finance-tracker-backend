@@ -12,6 +12,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -63,7 +64,7 @@ class DtoValidationTest {
     @Test
     void expenseRequestDTO_validData_hasNoViolations() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.now());
         dto.setCategoryId(1);
@@ -76,7 +77,7 @@ class DtoValidationTest {
     @Test
     void expenseRequestDTO_negativeOrZeroAmount_failsPositiveConstraint() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(-10.0);
+        dto.setAmount(new BigDecimal("-10.0"));
         dto.setDate(LocalDate.now());
         dto.setCategoryId(1);
         dto.setPaymentMethod(PaymentMethod.CASH);
@@ -84,7 +85,7 @@ class DtoValidationTest {
         Set<ConstraintViolation<ExpenseRequestDTO>> violations = validator.validate(dto);
         assertThat(violations).anyMatch(v -> v.getPropertyPath().toString().equals("amount"));
 
-        dto.setAmount(0.0);
+        dto.setAmount(new BigDecimal("0.0"));
         violations = validator.validate(dto);
         assertThat(violations).anyMatch(v -> v.getPropertyPath().toString().equals("amount"));
     }
@@ -92,7 +93,7 @@ class DtoValidationTest {
     @Test
     void expenseRequestDTO_missingRequiredFields_failsNotNullConstraints() {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(50.0);
+        dto.setAmount(new BigDecimal("50.0"));
 
         Set<ConstraintViolation<ExpenseRequestDTO>> violations = validator.validate(dto);
         assertThat(violations).extracting(v -> v.getPropertyPath().toString())
@@ -104,7 +105,7 @@ class DtoValidationTest {
     @Test
     void incomeRequestDTO_validData_hasNoViolations() {
         IncomeRequestDTO dto = new IncomeRequestDTO();
-        dto.setAmount(500.0);
+        dto.setAmount(new BigDecimal("500.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.now());
         dto.setCategoryId(2);
@@ -126,7 +127,7 @@ class DtoValidationTest {
         Set<ConstraintViolation<IncomeRequestDTO>> violations = validator.validate(dto);
         assertThat(violations).anyMatch(v -> v.getPropertyPath().toString().equals("amount"));
 
-        dto.setAmount(-5.0);
+        dto.setAmount(new BigDecimal("-5.0"));
         violations = validator.validate(dto);
         assertThat(violations).anyMatch(v -> v.getPropertyPath().toString().equals("amount"));
     }
@@ -134,7 +135,7 @@ class DtoValidationTest {
     @Test
     void incomeRequestDTO_missingCurrency_failsNotNull() {
         IncomeRequestDTO dto = new IncomeRequestDTO();
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCurrency(null);
         dto.setDate(LocalDate.now());
         dto.setCategoryId(2);
@@ -150,7 +151,7 @@ class DtoValidationTest {
     void transactionImportRowDTO_validData_hasNoViolations() {
         TransactionImportRowDTO dto = new TransactionImportRowDTO();
         dto.setKind("income");
-        dto.setAmount(200.0);
+        dto.setAmount(new BigDecimal("200.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.now());
         dto.setCategoryName("Salary");
@@ -163,7 +164,7 @@ class DtoValidationTest {
     void transactionImportRowDTO_invalidKind_failsPatternConstraint() {
         TransactionImportRowDTO dto = new TransactionImportRowDTO();
         dto.setKind("transfer"); // Only "income" or "expense" allowed
-        dto.setAmount(200.0);
+        dto.setAmount(new BigDecimal("200.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.now());
         dto.setCategoryName("Salary");
@@ -283,17 +284,34 @@ class DtoValidationTest {
 
     @Test
     void amount_atUpperLimit_isValid() {
-        assertThat(validator.validate(expense(e -> e.setAmount(1_000_000_000_000.0)))).isEmpty();
-        assertThat(validator.validate(income(i -> i.setAmount(1_000_000_000_000.0)))).isEmpty();
-        assertThat(validator.validate(importRow(r -> r.setAmount(1_000_000_000_000.0)))).isEmpty();
+        assertThat(validator.validate(expense(e -> e.setAmount(new BigDecimal("1000000000000.0"))))).isEmpty();
+        assertThat(validator.validate(income(i -> i.setAmount(new BigDecimal("1000000000000.0"))))).isEmpty();
+        assertThat(validator.validate(importRow(r -> r.setAmount(new BigDecimal("1000000000000.0"))))).isEmpty();
     }
 
     @Test
     void amount_aboveUpperLimit_isTooLarge() {
-        double tooLarge = 1_000_000_000_000.01;
+        BigDecimal tooLarge = new BigDecimal("1000000000000.01");
         assertThat(messages(validator.validate(expense(e -> e.setAmount(tooLarge))), "amount")).containsExactly("Amount is too large");
         assertThat(messages(validator.validate(income(i -> i.setAmount(tooLarge))), "amount")).containsExactly("Amount is too large");
         assertThat(messages(validator.validate(importRow(r -> r.setAmount(tooLarge))), "amount")).containsExactly("Amount is too large");
+    }
+
+    @Test
+    void amount_upToFourDecimals_isValid() {
+        BigDecimal precise = new BigDecimal("999999999999.9999");
+        assertThat(validator.validate(expense(e -> e.setAmount(precise)))).isEmpty();
+        assertThat(validator.validate(income(i -> i.setAmount(precise)))).isEmpty();
+        assertThat(validator.validate(importRow(r -> r.setAmount(precise)))).isEmpty();
+    }
+
+    @Test
+    void amount_moreThanFourDecimals_isRejected() {
+        BigDecimal tooPrecise = new BigDecimal("1.00001");
+        String message = "Amount must have at most 4 decimal places";
+        assertThat(messages(validator.validate(expense(e -> e.setAmount(tooPrecise))), "amount")).containsExactly(message);
+        assertThat(messages(validator.validate(income(i -> i.setAmount(tooPrecise))), "amount")).containsExactly(message);
+        assertThat(messages(validator.validate(importRow(r -> r.setAmount(tooPrecise))), "amount")).containsExactly(message);
     }
 
     @Test
@@ -409,7 +427,7 @@ class DtoValidationTest {
 
     private static ExpenseRequestDTO expense(java.util.function.Consumer<ExpenseRequestDTO> change) {
         ExpenseRequestDTO dto = new ExpenseRequestDTO();
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.now());
         dto.setCategoryId(1);
@@ -420,7 +438,7 @@ class DtoValidationTest {
 
     private static IncomeRequestDTO income(java.util.function.Consumer<IncomeRequestDTO> change) {
         IncomeRequestDTO dto = new IncomeRequestDTO();
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.now());
         dto.setCategoryId(1);
@@ -432,7 +450,7 @@ class DtoValidationTest {
     private static TransactionImportRowDTO importRow(java.util.function.Consumer<TransactionImportRowDTO> change) {
         TransactionImportRowDTO dto = new TransactionImportRowDTO();
         dto.setKind("income");
-        dto.setAmount(100.0);
+        dto.setAmount(new BigDecimal("100.0"));
         dto.setCurrency("USD");
         dto.setDate(LocalDate.now());
         dto.setCategoryName("Salary");

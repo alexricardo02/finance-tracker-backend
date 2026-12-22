@@ -10,6 +10,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.math.BigDecimal;
 import java.security.Principal;
 import java.time.LocalDate;
 import java.util.List;
@@ -29,7 +30,7 @@ class ImportControllerTest {
     private TransactionImportRowDTO validRow(String kind) {
         TransactionImportRowDTO row = new TransactionImportRowDTO();
         row.setKind(kind);
-        row.setAmount(100.0);
+        row.setAmount(new BigDecimal("100.0"));
         row.setCurrency("USD");
         row.setDate(LocalDate.of(2026, 7, 1));
         row.setCategoryName("Salary");

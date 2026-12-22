@@ -2,6 +2,7 @@ package com.example.controllers;
 
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.format.annotation.DateTimeFormat;
@@ -99,7 +100,7 @@ public class IncomeController {
     }
     
     @GetMapping("/total-month")
-    public Double getTotalByMonth(Principal principal, @RequestParam String month) {
+    public BigDecimal getTotalByMonth(Principal principal, @RequestParam String month) {
         return incomeService.getTotalIncomeAmountByMonth(month, principal.getName());
     }
 	

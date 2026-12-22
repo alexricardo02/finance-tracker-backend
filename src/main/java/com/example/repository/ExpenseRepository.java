@@ -1,5 +1,6 @@
 package com.example.repository;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import org.springframework.data.jpa.repository.Modifying;
 import java.util.List;
@@ -22,8 +23,9 @@ public interface ExpenseRepository extends JpaRepository<Expense, Integer>, JpaS
     Page<Expense> findByUserUserId(int userId, Pageable pageable);
 
     @Query(
-            value = "SELECT * FROM expenses e " +
-                    "WHERE e.type = :expenseTypeName AND e.user_id = :userId AND e.deleted_at IS NULL",
+            value = "SELECT e.* FROM expenses e " +
+                    "JOIN categories c ON e.category_id = c.category_id " +
+                    "WHERE c.name = :expenseTypeName AND e.user_id = :userId AND e.deleted_at IS NULL",
             nativeQuery = true
         )
 	List<Expense> findByExpenseTypeNameAndUser(@Param("expenseTypeName") String expenseTypeName, @Param("userId") Integer userId);
@@ -39,35 +41,36 @@ public interface ExpenseRepository extends JpaRepository<Expense, Integer>, JpaS
                     "WHERE e.date BETWEEN :startDate AND :endDate AND e.user_id = :userId AND e.deleted_at IS NULL",
             nativeQuery = true
             )
-	Double getTotalExpenseAmountBetweenAndUser(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("userId") Integer userId);
+	BigDecimal getTotalExpenseAmountBetweenAndUser(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("userId") Integer userId);
 	
     @Query(
             value = "SELECT COALESCE(SUM(COALESCE(e.amount_primary_currency, e.amount)), 0) FROM expenses e " +
-                    "WHERE e.type = :expenseTypeName AND e.user_id = :userId AND e.deleted_at IS NULL",
+                    "JOIN categories c ON e.category_id = c.category_id " +
+                    "WHERE c.name = :expenseTypeName AND e.user_id = :userId AND e.deleted_at IS NULL",
             nativeQuery = true
             )
-	Double getTotalExpenseAmountByTypeAndUser(@Param("expenseTypeName") String expenseTypeName, @Param("userId") Integer userId);
+	BigDecimal getTotalExpenseAmountByTypeAndUser(@Param("expenseTypeName") String expenseTypeName, @Param("userId") Integer userId);
 
     @Query(
             value = "SELECT COALESCE(SUM(COALESCE(e.amount_primary_currency, e.amount)), 0) FROM expenses e " +
                     "WHERE EXTRACT(MONTH FROM e.date) = :monthNumber AND e.user_id = :userId AND e.deleted_at IS NULL",
             nativeQuery = true
             )
-	Double getTotalExpenseAmountByMonthAndUser(@Param("monthNumber") Integer monthNumber, @Param("userId") Integer userId);
+	BigDecimal getTotalExpenseAmountByMonthAndUser(@Param("monthNumber") Integer monthNumber, @Param("userId") Integer userId);
 	
     @Query(
             value = "SELECT COALESCE(SUM(COALESCE(e.amount_primary_currency, e.amount)), 0) FROM expenses e " +
                     "WHERE EXTRACT(YEAR FROM e.date) = :year AND e.user_id = :userId AND e.deleted_at IS NULL",
             nativeQuery = true
             )
-	Double getTotalExpenseAmountByYearAndUser(@Param("year") Integer year, @Param("userId") Integer userId);
+	BigDecimal getTotalExpenseAmountByYearAndUser(@Param("year") Integer year, @Param("userId") Integer userId);
 	
     @Query(
             value = "SELECT COALESCE(SUM(COALESCE(e.amount_primary_currency, e.amount)), 0) FROM expenses e " +
                     "WHERE EXTRACT(DAY FROM e.date) = :day AND e.user_id = :userId AND e.deleted_at IS NULL",
             nativeQuery = true
             )
-	Double getTotalExpenseAmountByDayAndUser(@Param("day") Integer day, @Param("userId") Integer userId);
+	BigDecimal getTotalExpenseAmountByDayAndUser(@Param("day") Integer day, @Param("userId") Integer userId);
 
     @Modifying
     @Query(value = "DELETE FROM expenses WHERE user_id = :userId", nativeQuery = true)
