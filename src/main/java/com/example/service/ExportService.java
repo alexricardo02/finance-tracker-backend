@@ -23,6 +23,7 @@ import org.springframework.stereotype.Service;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
+import java.text.Normalizer;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -112,7 +113,11 @@ public class ExportService {
     private String escapeCsv(String value) {
         if (value == null) return "";
         String escaped = value.replace("\"", "\"\"");
-        return (escaped.contains(",") || escaped.contains("\n") || escaped.contains("\""))
+        // Spreadsheets run a cell that starts with one of these as a formula. The quote makes it plain text.
+        if (!escaped.isEmpty() && "=+-@\t\r".indexOf(escaped.charAt(0)) >= 0) {
+            escaped = "'" + escaped;
+        }
+        return (escaped.contains(",") || escaped.contains("\n") || escaped.contains("\r") || escaped.contains("\""))
                 ? "\"" + escaped + "\"" : escaped;
     }
 
@@ -193,7 +198,7 @@ public class ExportService {
                 String amountStr = String.format("%.2f %s", r.getAmount(), r.getCurrency());
                 String[] values = {
                         String.valueOf(r.getDate()), r.getKind(),
-                        truncate(r.getCategory(), 18), truncate(r.getDescription(), 28),
+                        truncate(printable(r.getCategory(), font), 18), truncate(printable(r.getDescription(), font), 28),
                         r.getPaymentMethod() != null ? r.getPaymentMethod().replace("_", " ") : "",
                         amountStr
                 };
@@ -216,6 +221,28 @@ public class ExportService {
             cs.showText(values[i] != null ? values[i] : "");
             cs.endText();
             cx += colWidths[i];
+        }
+    }
+
+    // The font throws on characters it does not have, such as emojis and line breaks, and that would
+    // lose the whole report because of one description.
+    private String printable(String value, PDType1Font font) {
+        if (value == null) return "";
+        // Composed first, because the font has "é" as one character but not as a letter plus an accent.
+        String text = Normalizer.normalize(value, Normalizer.Form.NFC).replaceAll("\\s+", " ");
+        StringBuilder printable = new StringBuilder();
+        text.codePoints()
+                .filter(c -> Character.getType(c) != Character.FORMAT && Character.getType(c) != Character.NON_SPACING_MARK)
+                .forEach(c -> printable.append(isEncodable(c, font) ? Character.toString(c) : "?"));
+        return printable.toString();
+    }
+
+    private boolean isEncodable(int codePoint, PDType1Font font) {
+        try {
+            font.encode(Character.toString(codePoint));
+            return true;
+        } catch (IllegalArgumentException | IOException e) {
+            return false;
         }
     }
 
