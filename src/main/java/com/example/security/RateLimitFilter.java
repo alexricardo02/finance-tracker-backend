@@ -18,17 +18,28 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
 
 import java.io.IOException;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.time.Duration;
 import java.util.function.Supplier;
+import java.util.regex.Pattern;
 
 @Component
 public class RateLimitFilter extends OncePerRequestFilter {
+
+	private static final Pattern IPV4 = Pattern.compile("((25[0-5]|2[0-4]\\d|1?\\d?\\d)(\\.(?!$)|$)){4}");
+	private static final Pattern IPV6_CHARACTERS = Pattern.compile("(?=.*:)[0-9a-fA-F:.]{2,45}");
 
 	@Autowired
 	private ProxyManager<byte[]> proxyManager;
 
 	@Value("${app.rate-limit.trusted-proxies:1}")
 	private int trustedProxies = 1;
+
+	@Value("${app.rate-limit.proxy-secret:}")
+	private String proxySecret = "";
 	
 	private Supplier<BucketConfiguration> getConfigSupplierForForgotPassword() {
 	    return () -> {
@@ -149,12 +160,43 @@ public class RateLimitFilter extends OncePerRequestFilter {
 	// spoofable leftmost entry as the remote address, so both values are read from the original request.
 	private String getClientIP(HttpServletRequest request) {
 		HttpServletRequest original = unwrap(request);
+		String clientBehindFrontend = getClientIpFromFrontendProxy(original);
+		if (clientBehindFrontend != null) {
+			return clientBehindFrontend;
+		}
 		String forwardedFor = original.getHeader("X-Forwarded-For");
 		if (trustedProxies <= 0 || forwardedFor == null || forwardedFor.isBlank()) {
 			return original.getRemoteAddr();
 		}
 		String[] hops = forwardedFor.split(",");
 		return hops[Math.max(0, hops.length - trustedProxies)].trim();
+	}
+
+	// Requests from the web app all arrive from the frontend's servers, so it reports the user's address in a
+	// header. The backend URL is public, so that header only counts together with the shared secret.
+	private String getClientIpFromFrontendProxy(HttpServletRequest request) {
+		if (proxySecret.isBlank()) {
+			return null;
+		}
+		String sentSecret = request.getHeader("X-Proxy-Secret");
+		if (sentSecret == null || !MessageDigest.isEqual(
+				proxySecret.getBytes(StandardCharsets.UTF_8), sentSecret.getBytes(StandardCharsets.UTF_8))) {
+			return null;
+		}
+		return normalizeIp(request.getHeader("X-Client-IP"));
+	}
+
+	// Returns null unless the value is an IP literal. The check comes first because InetAddress would look
+	// anything else up in DNS.
+	private static String normalizeIp(String value) {
+		if (value == null || !(IPV4.matcher(value).matches() || IPV6_CHARACTERS.matcher(value).matches())) {
+			return null;
+		}
+		try {
+			return InetAddress.getByName(value).getHostAddress();
+		} catch (UnknownHostException e) {
+			return null;
+		}
 	}
 
 	private HttpServletRequest unwrap(HttpServletRequest request) {

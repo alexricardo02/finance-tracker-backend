@@ -11,6 +11,10 @@ import io.lettuce.core.RedisException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -176,5 +180,52 @@ class RateLimitFilterTest {
         assertThatThrownBy(() -> filter.doFilterInternal(request, response, chain)).isInstanceOf(RedisException.class);
 
         verifyNoInteractions(chain);
+    }
+
+    private void loginThroughFrontendProxy(String configuredSecret, String sentSecret, String clientIp,
+                                           String expectedClient) throws Exception {
+        ReflectionTestUtils.setField(filter, "proxySecret", configuredSecret);
+        lenient().when(request.getHeader("X-Proxy-Secret")).thenReturn(sentSecret);
+        lenient().when(request.getHeader("X-Client-IP")).thenReturn(clientIp);
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn("/api/users/login");
+        lenient().when(request.getHeader("X-Forwarded-For")).thenReturn("198.51.100.7");
+        stubBucket(true);
+
+        filter.doFilterInternal(request, response, chain);
+
+        verify(bucketBuilder).build(aryEq(("login_limit:" + expectedClient).getBytes()), any(Supplier.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+            "203.0.113.9, 203.0.113.9",
+            "2001:db8::1, 2001:db8:0:0:0:0:0:1",
+            // Two spellings of one address must share a bucket.
+            "2001:0DB8:0:0:0:0:0:0001, 2001:db8:0:0:0:0:0:1",
+            "::ffff:203.0.113.9, 203.0.113.9"})
+    void doFilter_validProxySecret_usesTheClientIpHeader(String clientIp, String expected) throws Exception {
+        loginThroughFrontendProxy("s3cret", "s3cret", clientIp, expected);
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"wrong", "s3cre", "s3cret-and-more", ""})
+    void doFilter_wrongOrMissingProxySecret_keepsTheForwardedForAddress(String sentSecret) throws Exception {
+        loginThroughFrontendProxy("s3cret", sentSecret, "203.0.113.9", "198.51.100.7");
+    }
+
+    // Otherwise an empty header would match the empty default and anyone could forge an address.
+    @ParameterizedTest
+    @ValueSource(strings = {"", " "})
+    void doFilter_noSecretConfigured_ignoresTheProxyHeaders(String secret) throws Exception {
+        loginThroughFrontendProxy(secret, secret, "203.0.113.9", "198.51.100.7");
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"", "localhost", "example.com", "999.1.1.1", "1.2.3", "203.0.113.9, 10.0.0.1", ":::", "2001:db8::zz"})
+    void doFilter_validSecretWithAnInvalidIp_keepsTheForwardedForAddress(String clientIp) throws Exception {
+        loginThroughFrontendProxy("s3cret", "s3cret", clientIp, "198.51.100.7");
     }
 }

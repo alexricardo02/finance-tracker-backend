@@ -57,6 +57,8 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class AbstractIntegrationTest {
 
+    static final String PROXY_SECRET = "test-proxy-secret";
+
     static final PostgreSQLContainer<?> POSTGRES =
             new PostgreSQLContainer<>(DockerImageName.parse("postgres:17-alpine"))
                     .withDatabaseName("finance_test")
@@ -194,6 +196,8 @@ public abstract class AbstractIntegrationTest {
         // IdempotencyKeyCleanupTask do not poll against infrastructure that may
         // be in an inconsistent state between test methods.
         registry.add("app.scheduling.enabled", () -> "false");
+
+        registry.add("app.rate-limit.proxy-secret", () -> PROXY_SECRET);
 
         // JWT secret for tests
         registry.add("jwt.secret",
