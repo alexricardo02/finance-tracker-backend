@@ -29,6 +29,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.atLeast;
 import static org.mockito.Mockito.doAnswer;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.never;
@@ -47,6 +48,7 @@ class OutboxRelayAfterCommitTest {
 
     @MockitoBean private RabbitTemplate rabbitTemplate;
 
+    @Autowired private OutboxRelayJob relay;
     @Autowired private OutboxEventRepository outbox;
     @Autowired private ApplicationEventPublisher events;
     @Autowired private TransactionTemplate transactions;
@@ -102,7 +104,10 @@ class OutboxRelayAfterCommitTest {
 
         OutboxEvent event = transactions.execute(status -> save("retry me"));
 
-        verify(rabbitTemplate, timeout(5000)).convertAndSend(anyString(), anyString(), eq("retry me"));
+        verify(rabbitTemplate, timeout(5000).atLeastOnce()).convertAndSend(anyString(), anyString(), eq("retry me"));
+        // What the poll does. It shares a lock with the relay, so it also waits until the first attempt is over.
+        relay.processOutboxEvents();
+        verify(rabbitTemplate, atLeast(2)).convertAndSend(anyString(), anyString(), eq("retry me"));
         assertThat(isProcessed(event)).isFalse();
     }
 

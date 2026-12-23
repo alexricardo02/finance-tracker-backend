@@ -1,5 +1,6 @@
 package com.example.integration;
 
+import com.example.service.ExchangeRateService;
 import com.fasterxml.jackson.databind.JsonNode;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.Retry;
@@ -9,6 +10,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -28,6 +30,7 @@ class ExchangeRateClientIT extends AbstractApiIntegrationTest {
 
     @Autowired private CircuitBreakerRegistry circuitBreakers;
     @Autowired private RetryRegistry retryRegistry;
+    @Autowired private ExchangeRateService exchangeRateService;
 
     private ResponseEntity<String> usdArs() {
         return call(HttpMethod.GET, "/api/exchange-rate/usd-ars", newUser(), null);
@@ -109,6 +112,32 @@ class ExchangeRateClientIT extends AbstractApiIntegrationTest {
         FX_API.stubFor(get(urlPathEqualTo(DOLAR_PATH)).willReturn(okJson("{}").withFixedDelay(2500)));
 
         assertFallback(usdArs());
+    }
+
+    // The delayed answers are real rates, so waiting for them would not end in the fallback. The attempts are
+    // counted by the circuit breaker, because on a slow machine one may be cut off before it is even sent.
+    @Test
+    void usdArs_headersNeverArriveInTime_isRetriedAndEndsInTheFallback() {
+        FX_API.stubFor(get(urlPathEqualTo(DOLAR_PATH)).willReturn(
+                okJson("{\"compra\":990.0,\"venta\":1000.0,\"casa\":\"oficial\"}").withFixedDelay(30_000)));
+
+        assertThat(exchangeRateService.getOficialRate().getCasa()).isEqualTo("fallback");
+
+        assertThat(failedAttempts()).isEqualTo(3);
+    }
+
+    @Test
+    void frankfurterRate_headersNeverArriveInTime_isRetriedAndEndsInTheFallback() {
+        FX_API.stubFor(get(urlPathEqualTo("/v1/" + TX_DATE)).willReturn(
+                okJson("{\"rates\":{\"USD\":2.0}}").withFixedDelay(30_000)));
+
+        assertThat(exchangeRateService.getRateFromFrankfurter("EUR", "USD", LocalDate.parse(TX_DATE))).isEqualTo(1.0);
+
+        assertThat(failedAttempts()).isEqualTo(3);
+    }
+
+    private int failedAttempts() {
+        return circuitBreakers.circuitBreaker("exchangeRate").getMetrics().getNumberOfFailedCalls();
     }
 
     @Test
