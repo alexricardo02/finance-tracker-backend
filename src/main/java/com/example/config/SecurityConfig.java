@@ -43,7 +43,10 @@ public class SecurityConfig {
         .csrf(csrf -> csrf.disable())
         .cors(Customizer.withDefaults())
         .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
-        .exceptionHandling(exceptions -> exceptions.authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
+        .exceptionHandling(exceptions -> exceptions
+            .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED))
+            // The default handler goes through /error, where the user is anonymous again and gets a 401
+            .accessDeniedHandler((request, response, denied) -> response.setStatus(HttpStatus.FORBIDDEN.value())))
         .authorizeHttpRequests(auth -> auth
             .requestMatchers(
                 "/api/users/login", "/api/users/login/",
@@ -53,10 +56,10 @@ public class SecurityConfig {
                 "/api/users/forgot-password", "/api/users/forgot-password/",
                 "/api/users/reset-password", "/api/users/reset-password/"
             ).permitAll()
+            // Only reachable when SPRINGDOC_ENABLED turns the documentation on
             .requestMatchers("/v3/api-docs/**", "/swagger-ui/**", "/swagger-ui.html").permitAll()
             .requestMatchers("/actuator/health", "/actuator/health/**").permitAll()
-            .requestMatchers("/actuator/prometheus").permitAll()
-            .requestMatchers("/actuator/**").authenticated()
+            .requestMatchers("/actuator/**").hasRole("ADMIN")
             .requestMatchers("/api/incomes/**", "/api/expenses/**").authenticated()
             .requestMatchers("/api/settings/**").authenticated()
             .anyRequest().authenticated()

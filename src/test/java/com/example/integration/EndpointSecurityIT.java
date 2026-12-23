@@ -1,5 +1,6 @@
 package com.example.integration;
 
+import com.example.models.Role;
 import org.assertj.core.api.SoftAssertions;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
@@ -49,7 +50,9 @@ class EndpointSecurityIT extends AbstractApiIntegrationTest {
                 arguments(HttpMethod.GET, "/api/exchange-rate/usd-ars"),
                 arguments(HttpMethod.DELETE, "/api/users/me"),
                 arguments(HttpMethod.GET, "/actuator/metrics"),
-                arguments(HttpMethod.GET, "/actuator/info"));
+                arguments(HttpMethod.GET, "/actuator/info"),
+                arguments(HttpMethod.GET, "/actuator/prometheus"),
+                arguments(HttpMethod.GET, "/actuator"));
     }
 
     private ResponseEntity<String> anonymous(HttpMethod method, String path) {
@@ -93,7 +96,6 @@ class EndpointSecurityIT extends AbstractApiIntegrationTest {
         expectStatus(softly, HttpMethod.GET, "/api/settings", user, null, 200);
         expectStatus(softly, HttpMethod.PUT, "/api/settings/currency", user, Map.of("primaryCurrency", "USD"), 200);
         expectStatus(softly, HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null, 200);
-        expectStatus(softly, HttpMethod.GET, "/actuator/metrics", user, null, 200);
         expectStatus(softly, HttpMethod.DELETE, "/api/incomes/" + income, user, null, 204);
         expectStatus(softly, HttpMethod.DELETE, "/api/expenses/" + expense, user, null, 204);
         expectStatus(softly, HttpMethod.DELETE, "/api/users/me", user, Map.of("password", PASSWORD), 204);
@@ -139,12 +141,31 @@ class EndpointSecurityIT extends AbstractApiIntegrationTest {
 
     @ParameterizedTest
     @org.junit.jupiter.params.provider.ValueSource(strings = {
-            "/actuator/health", "/actuator/health/liveness", "/actuator/prometheus",
-            "/swagger-ui/index.html"})
+            "/actuator/health", "/actuator/health/liveness"})
     void publicEndpoint_noToken_isReachable(String path) {
         ResponseEntity<String> response = call(HttpMethod.GET, path, null, null);
 
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "/actuator", "/actuator/info", "/actuator/metrics", "/actuator/prometheus"})
+    void actuator_onlyAdminsHaveAccess(String path) {
+        ApiUser user = newUser();
+        ApiUser admin = new ApiUser(user.id(), user.username(), user.email(),
+                jwtUtil.generateToken(user.username(), Role.ADMIN));
+
+        assertThat(call(HttpMethod.GET, path, user, null).getStatusCode().value()).isEqualTo(403);
+        assertThat(call(HttpMethod.GET, path, admin, null).getStatusCode().value()).isEqualTo(200);
+    }
+
+    @ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {
+            "/v3/api-docs", "/v3/api-docs/swagger-config", "/swagger-ui.html", "/swagger-ui/index.html"})
+    void apiDocumentation_isOffByDefault(String path) {
+        assertThat(call(HttpMethod.GET, path, null, null).getStatusCode().value()).isEqualTo(404);
+        assertThat(call(HttpMethod.GET, path, newUser(), null).getStatusCode().value()).isEqualTo(404);
     }
 
     @Test
