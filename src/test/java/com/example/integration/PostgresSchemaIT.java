@@ -12,7 +12,6 @@ import com.example.repository.PasswordResetTokenRepository;
 import com.example.repository.RefreshTokenRepository;
 import com.example.repository.UserRepository;
 import com.zaxxer.hikari.HikariDataSource;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -110,14 +109,6 @@ class PostgresSchemaIT extends AbstractIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT is_active FROM users WHERE user_id = ?", Boolean.class, user.getUserId())).isFalse();
         assertThat(users.existsByUsername(user.getUsername())).isFalse();
-    }
-
-    @Disabled("BUG-19: derived findUserIdByUsername returns User, not Integer, and throws at runtime")
-    @Test
-    void users_findUserIdByUsername_returnsTheId() {
-        User user = user();
-
-        assertThat(users.findUserIdByUsername(user.getUsername())).isEqualTo(user.getUserId());
     }
 
     @Test

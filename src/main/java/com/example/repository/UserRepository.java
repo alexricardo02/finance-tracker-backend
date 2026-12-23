@@ -25,8 +25,6 @@ public interface UserRepository extends JpaRepository<User, Integer>{
     @Query("SELECT u FROM User u WHERE u.id = :userId")
     Optional<User> findByIdForUpdate(@Param("userId") Integer userId);
 
-    Integer findUserIdByUsername(String username);
-   
     Optional<User> findByEmail(String email);
 
     boolean existsByUsername(String username);
