@@ -15,6 +15,7 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -25,6 +26,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -168,5 +170,50 @@ class IdempotencyFilterTest {
         verify(response).setStatus(201);
         verify(chain, never()).doFilter(any(), any());
         assertThat(sw.toString()).contains("\"id\":1");
+    }
+
+    private void requestWithKey(String key) {
+        when(request.getRequestURI()).thenReturn("/api/incomes");
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getHeader("Idempotency-Key")).thenReturn(key);
+    }
+
+    @Test
+    void doFilter_exceptionPassesThrough_releasesKeySoARetryIsNotRefused() throws Exception {
+        requestWithKey("key-exception");
+        IdempotencyKey reserved = new IdempotencyKey();
+        when(idempotencyKeyRepository.findByUserIdAndIdempotencyKey(USER_ID, "key-exception"))
+                .thenReturn(Optional.of(reserved));
+        IllegalStateException failure = new IllegalStateException("request failed");
+        doThrow(failure).when(chain).doFilter(any(), any());
+
+        assertThatThrownBy(() -> filter.doFilterInternal(request, response, chain)).isSameAs(failure);
+
+        verify(idempotencyKeyRepository).delete(reserved);
+    }
+
+    @Test
+    void doFilter_exceptionPassesThroughAndReleaseFails_keepsTheOriginalException() throws Exception {
+        requestWithKey("key-database-down");
+        when(idempotencyKeyRepository.findByUserIdAndIdempotencyKey(USER_ID, "key-database-down"))
+                .thenThrow(new DataAccessResourceFailureException("database down"));
+        IllegalStateException failure = new IllegalStateException("request failed");
+        doThrow(failure).when(chain).doFilter(any(), any());
+
+        assertThatThrownBy(() -> filter.doFilterInternal(request, response, chain)).isSameAs(failure);
+    }
+
+    // The transaction is already saved here, so releasing the key would let the retry save it twice.
+    @Test
+    void doFilter_successfulRequestWhoseResponseCannotBeStored_keepsTheReservation() throws Exception {
+        requestWithKey("key-saved");
+        when(response.getStatus()).thenReturn(HttpServletResponse.SC_CREATED);
+        when(idempotencyKeyRepository.findByUserIdAndIdempotencyKey(USER_ID, "key-saved"))
+                .thenThrow(new DataAccessResourceFailureException("database down"));
+
+        assertThatThrownBy(() -> filter.doFilterInternal(request, response, chain))
+                .isInstanceOf(DataAccessResourceFailureException.class);
+
+        verify(idempotencyKeyRepository, never()).delete(any());
     }
 }

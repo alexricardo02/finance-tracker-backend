@@ -15,6 +15,7 @@ import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 
+import com.example.security.DependencyOutageFilter;
 import com.example.security.IdempotencyFilter;
 import com.example.security.JwtRequestFilter;
 import com.example.security.RateLimitFilter;
@@ -32,6 +33,9 @@ public class SecurityConfig {
 
     @Autowired
     private JwtRequestFilter jwtRequestFilter;
+
+    @Autowired
+    private DependencyOutageFilter dependencyOutageFilter;
 
     @Bean
     public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
@@ -59,6 +63,8 @@ public class SecurityConfig {
         );
 
         http.addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
+        // After the CORS filter and before every filter that needs Redis or the database.
+        http.addFilterBefore(dependencyOutageFilter, JwtRequestFilter.class);
         http.addFilterAfter(rateLimitFilter, JwtRequestFilter.class);
         // Must run after JwtRequestFilter: stored responses are looked up by the authenticated user.
         http.addFilterAfter(idempotencyFilter, RateLimitFilter.class);

@@ -114,6 +114,10 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleRuntimeException(RuntimeException ex) {
+        if (DependencyOutage.isCauseOf(ex)) {
+            log.error("Request failed with 503: a dependency is unavailable", ex);
+            return DependencyOutage.response();
+        }
         log.error("Unexpected runtime error", ex);
         return build(HttpStatus.INTERNAL_SERVER_ERROR, UNEXPECTED_ERROR);
     }
@@ -217,7 +221,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
             case 405 -> "Method not allowed";
             case 406, 415 -> "Unsupported media type";
             case 413 -> "Payload too large";
-            case 503 -> "Service temporarily unavailable";
+            case 503 -> DependencyOutage.MESSAGE;
             default -> status.is4xxClientError() ? "Request could not be processed" : UNEXPECTED_ERROR;
         };
     }

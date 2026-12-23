@@ -7,6 +7,7 @@ import io.github.bucket4j.distributed.proxy.RemoteBucketBuilder;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import io.lettuce.core.RedisException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -23,6 +24,7 @@ import io.github.bucket4j.distributed.BucketProxy;
 import java.io.StringWriter;
 import java.util.List;
 
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.AdditionalMatchers.aryEq;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
@@ -162,5 +164,17 @@ class RateLimitFilterTest {
         when(request.getRemoteAddr()).thenReturn("203.0.113.1");
 
         loginWithForwardedFor("10.9.9.9", "203.0.113.1");
+    }
+
+    @Test
+    void doFilter_redisDown_doesNotLetTheRequestThrough() throws Exception {
+        when(request.getMethod()).thenReturn("POST");
+        when(request.getRequestURI()).thenReturn("/api/users/login");
+        when(request.getRemoteAddr()).thenReturn("127.0.0.1");
+        when(proxyManager.builder()).thenThrow(new RedisException("Connection closed"));
+
+        assertThatThrownBy(() -> filter.doFilterInternal(request, response, chain)).isInstanceOf(RedisException.class);
+
+        verifyNoInteractions(chain);
     }
 }

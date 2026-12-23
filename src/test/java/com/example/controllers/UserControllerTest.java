@@ -19,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -165,6 +166,25 @@ class UserControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         verify(tokenBlacklistService).blacklist("jti-123", 600L);
+        verify(refreshTokenService).deleteByToken("refresh-uuid");
+    }
+
+    @Test
+    void logout_blacklistUnavailable_endsTheSessionAndClearsCookiesBeforeReturning503() {
+        HttpServletRequest request = mockRequestWithCookies(
+                new Cookie("auth_token", "access-jwt"),
+                new Cookie("refresh_token", "refresh-uuid"));
+        when(jwtUtil.extractJti("access-jwt")).thenReturn("jti-123");
+        when(jwtUtil.getRemainingValiditySeconds("access-jwt")).thenReturn(600L);
+        doThrow(new RedisConnectionFailureException("down")).when(tokenBlacklistService).blacklist("jti-123", 600L);
+        when(cookieUtil.clearCookie("auth_token")).thenReturn(clearCookie);
+        when(cookieUtil.clearCookie("refresh_token")).thenReturn(clearCookie);
+
+        ResponseEntity<?> response = userController.logout(request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNotBlank();
+        assertThat(response.getHeaders().get(HttpHeaders.SET_COOKIE)).hasSize(2);
         verify(refreshTokenService).deleteByToken("refresh-uuid");
     }
 

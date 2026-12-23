@@ -18,9 +18,14 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.RestClient;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.containers.RabbitMQContainer;
+import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.utility.DockerImageName;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.net.ServerSocket;
 import java.time.Duration;
+import java.util.List;
 
 import static com.github.tomakehurst.wiremock.client.WireMock.get;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
@@ -65,10 +70,20 @@ public abstract class AbstractIntegrationTest {
             new RedisContainer(DockerImageName.parse("redis:7-alpine"));
 
     static {
+        // DependencyOutageIT restarts these two. Docker would give them another random port,
+        // which the shared ApplicationContext would never learn about.
+        POSTGRES.setPortBindings(List.of(freePort() + ":5432"));
+        REDIS.setPortBindings(List.of(freePort() + ":6379"));
         // Start once for the entire JVM — Ryuk shuts them down when the JVM exits.
-        POSTGRES.start();
-        RABBIT.start();
-        REDIS.start();
+        Startables.deepStart(POSTGRES, RABBIT, REDIS).join();
+    }
+
+    private static int freePort() {
+        try (ServerSocket socket = new ServerSocket(0)) {
+            return socket.getLocalPort();
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
+        }
     }
 
     // One static server shared by all ITs: a per-class server would change the bean
@@ -149,6 +164,10 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.data.redis.port", () -> String.valueOf(REDIS.getMappedPort(6379)));
         registry.add("spring.data.redis.password", () -> "");
         registry.add("spring.data.redis.ssl.enabled", () -> "false");
+
+        // Shorter than in production, so the outage tests do not wait for the real timeouts.
+        registry.add("spring.data.redis.timeout", () -> "3s");
+        registry.add("spring.datasource.hikari.connection-timeout", () -> "3000");
 
         // RabbitMQ
         registry.add("spring.rabbitmq.host", RABBIT::getHost);

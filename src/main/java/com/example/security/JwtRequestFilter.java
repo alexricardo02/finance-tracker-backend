@@ -32,6 +32,13 @@ public class JwtRequestFilter extends OncePerRequestFilter {
     @Autowired
     private UserRepository userRepository;
 
+    // Logout is public and reads the tokens itself. Checking them here first would refuse it during a Redis
+    // outage and leave the session alive.
+    @Override
+    protected boolean shouldNotFilter(HttpServletRequest request) {
+        return "/api/users/logout".equals(request.getRequestURI());
+    }
+
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)
             throws ServletException, IOException {
