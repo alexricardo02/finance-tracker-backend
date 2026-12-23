@@ -17,6 +17,9 @@ import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -30,8 +33,10 @@ import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
 
@@ -188,6 +193,42 @@ class ExportServiceXlsxPdfTest {
             assertThat(text).contains("…");
             assertThat(text).doesNotContain("This is an extremely long description that must be truncated for the PDF layout");
         }
+    }
+
+    private String pdfWith(String categoryName, String description) throws Exception {
+        Expense expense = buildExpense();
+        expense.setCategory(new Category(categoryName, "expense", user));
+        expense.setExpenseDescription(description);
+        when(expenseRepository.findAll(any(Specification.class))).thenReturn(List.of(expense));
+
+        byte[] result = exportService.export("john", "pdf", null, null, null, null, "EXPENSE");
+        try (PDDocument document = org.apache.pdfbox.Loader.loadPDF(result)) {
+            return new PDFTextStripper().getText(document);
+        }
+    }
+
+    static Stream<Arguments> textTheFontCannotEncode() {
+        return Stream.of(
+                arguments("Pizza \uD83C\uDF55 night", "Pizza ? night"),
+                arguments("rent\nJuly\r\nflat\t2", "rent July flat 2"),
+                // One family emoji is three code points joined by invisible characters.
+                arguments("a\uD83D\uDC68\u200D\uD83D\uDC69\u200D\uD83D\uDC67b", "a???b"),
+                arguments("\u5BFF\u53F8", "??"),
+                // An accent stored as a separate character is still a letter the font has.
+                arguments("cafe\u0301", "caf\u00E9"),
+                arguments("ma\u00F1ana 5 \u20AC", "ma\u00F1ana 5 \u20AC"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("textTheFontCannotEncode")
+    void export_pdf_unsupportedCharacters_areReplacedInsteadOfBreakingTheExport(String text, String printed) throws Exception {
+        assertThat(pdfWith("Food", text)).contains("Food " + printed + " CASH");
+        assertThat(pdfWith(text, "lunch")).contains("EXPENSE " + printed + " lunch");
+    }
+
+    @Test
+    void export_pdf_emojiAtTheTruncationPoint_isNotSplit() throws Exception {
+        assertThat(pdfWith("Food", "x".repeat(26) + "\uD83C\uDF55 and more")).contains("x".repeat(26) + "?\u2026");
     }
 
     @Test

@@ -102,4 +102,23 @@ class RateLimitIT extends AbstractApiIntegrationTest {
 
         assertThat(requestsUntilThrottled(70, () -> call(HttpMethod.GET, "/api/categories", user, null))).isEqualTo(-1);
     }
+
+    // What the frontend proxy sends: every request arrives from the same address, with the user in X-Client-IP.
+    private int loginsUntilThrottled(String secret, Supplier<String> clientIp) {
+        return requestsUntilThrottled(10, () -> call(HttpMethod.POST, "/api/users/login", null, BAD_LOGIN,
+                Map.of("X-Forwarded-For", "198.51.100.7", "X-Proxy-Secret", secret, "X-Client-IP", clientIp.get())));
+    }
+
+    @Test
+    void login_twoClientsBehindTheFrontendProxy_haveSeparateLimits() {
+        assertThat(loginsUntilThrottled(PROXY_SECRET, () -> "203.0.113.1")).isEqualTo(6);
+        assertThat(loginsUntilThrottled(PROXY_SECRET, () -> "203.0.113.2")).isEqualTo(6);
+    }
+
+    @Test
+    void login_forgedClientIpWithTheWrongSecret_doesNotEscapeTheLimit() {
+        int[] counter = {0};
+
+        assertThat(loginsUntilThrottled("wrong-secret", () -> "203.0.113." + (++counter[0]))).isEqualTo(6);
+    }
 }

@@ -4,7 +4,6 @@ import com.example.config.OutboxRelayJob;
 import com.example.config.RabbitMQConfig;
 import com.example.models.OutboxEvent;
 import com.example.repository.OutboxEventRepository;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.amqp.core.Message;
@@ -126,19 +125,42 @@ class AsyncMessagingIT extends AbstractApiIntegrationTest {
         assertThat(outboxEventRepository.findById(event.getId()).orElseThrow().isProcessed()).isTrue();
     }
 
-    @Disabled("BUG-7: relayed outbox message cannot be converted to PrimaryCurrencyChangedEvent and is dead-lettered")
     @Test
     void relayedCurrencyEvent_isConsumedAndRecalculatesTransactions() {
         ApiUser user = newUser();
         int income = createIncome(user, 100, "x");
+        jdbc.update("UPDATE users SET primary_currency = 'EUR' WHERE user_id = ?", user.id());
         stubFrankfurter("USD", "EUR", TX_DATE, 0.5);
         outboxEventRepository.save(new OutboxEvent("PRIMARY_CURRENCY_CHANGED", currencyChangedPayload(user, "EUR")));
 
         relayJob().processOutboxEvents();
 
         await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
-                assertThat(jdbc.queryForObject("SELECT amount_primary_currency FROM incomes WHERE income_id = ?", Double.class, income))
-                        .isEqualTo(50.0));
+                assertThat(primaryAmountOf(income)).isEqualTo(50.0));
+    }
+
+    private Double primaryAmountOf(int income) {
+        return jdbc.queryForObject("SELECT amount_primary_currency FROM incomes WHERE income_id = ?", Double.class, income);
+    }
+
+    // The queue has one consumer, so once the second event has been handled the first one has been too.
+    @Test
+    void relayedCurrencyEvent_userHasMovedToAnotherCurrency_isIgnored() {
+        ApiUser moved = newUser();
+        int movedIncome = createIncome(moved, 100, "x");
+        jdbc.update("UPDATE users SET primary_currency = 'GBP' WHERE user_id = ?", moved.id());
+        ApiUser current = newUser();
+        int currentIncome = createIncome(current, 100, "x");
+        jdbc.update("UPDATE users SET primary_currency = 'EUR' WHERE user_id = ?", current.id());
+        stubFrankfurter("USD", "EUR", TX_DATE, 0.5);
+        outboxEventRepository.save(new OutboxEvent("PRIMARY_CURRENCY_CHANGED", currencyChangedPayload(moved, "EUR")));
+        outboxEventRepository.save(new OutboxEvent("PRIMARY_CURRENCY_CHANGED", currencyChangedPayload(current, "EUR")));
+
+        relayJob().processOutboxEvents();
+
+        await().atMost(Duration.ofSeconds(15)).untilAsserted(() ->
+                assertThat(primaryAmountOf(currentIncome)).isEqualTo(50.0));
+        assertThat(primaryAmountOf(movedIncome)).isEqualTo(100.0);
     }
 
     @Test

@@ -11,6 +11,9 @@ import com.example.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.Arguments;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -22,8 +25,10 @@ import java.time.LocalDate;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
@@ -136,5 +141,46 @@ class ExportServiceTest {
 
         assertThat(lines[1]).contains("2026-07-05"); // most recent expense first
         assertThat(lines[2]).contains("2026-07-01");
+    }
+
+    private String csvRow(String categoryName, String description, String amount) throws Exception {
+        Expense expense = new Expense();
+        expense.setExpenseID(4);
+        expense.setExpenseAmount(new BigDecimal(amount));
+        expense.setAmountPrimaryCurrency(new BigDecimal(amount));
+        expense.setCurrency("USD");
+        expense.setExpenseDate(LocalDate.of(2026, 7, 3));
+        expense.setCategory(new Category(categoryName, "expense", user));
+        expense.setExpenseDescription(description);
+        expense.setPaymentMethod(PaymentMethod.CASH);
+        when(expenseRepository.findAll(any(Specification.class))).thenReturn(List.of(expense));
+
+        String csv = new String(exportService.export("john", "csv", null, null, null, null, "EXPENSE"), StandardCharsets.UTF_8);
+        return csv.substring(csv.indexOf('\n') + 1);
+    }
+
+    static Stream<Arguments> riskyDescriptions() {
+        return Stream.of(
+                arguments("=1+1", "'=1+1"),
+                arguments("+1", "'+1"),
+                arguments("-1", "'-1"),
+                arguments("@SUM(A1)", "'@SUM(A1)"),
+                arguments("\t=1+1", "'\t=1+1"),
+                arguments("\r=1+1", "\"'\r=1+1\""),
+                arguments("=HYPERLINK(\"http://evil.example\",\"x\")", "\"'=HYPERLINK(\"\"http://evil.example\"\",\"\"x\"\")\""),
+                arguments("first\rsecond", "\"first\rsecond\""),
+                arguments("2 + 2 = 4", "2 + 2 = 4"));
+    }
+
+    @ParameterizedTest
+    @MethodSource("riskyDescriptions")
+    void export_csv_textThatLooksLikeAFormula_isNeutralized(String text, String cell) throws Exception {
+        assertThat(csvRow("Food", text, "10.0")).isEqualTo("2026-07-03,EXPENSE,Food," + cell + ",CASH,10.0,USD,10.0,USD\n");
+        assertThat(csvRow(text, "lunch", "10.0")).isEqualTo("2026-07-03,EXPENSE," + cell + ",lunch,CASH,10.0,USD,10.0,USD\n");
+    }
+
+    @Test
+    void export_csv_negativeAmounts_stayNumeric() throws Exception {
+        assertThat(csvRow("Food", "refund", "-10.5")).endsWith(",CASH,-10.5,USD,-10.5,USD\n");
     }
 }

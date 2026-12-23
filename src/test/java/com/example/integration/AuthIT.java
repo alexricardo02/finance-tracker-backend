@@ -1,9 +1,9 @@
 package com.example.integration;
 
+import com.example.models.Role;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.SignatureAlgorithm;
 import io.jsonwebtoken.security.Keys;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
@@ -159,12 +159,19 @@ class AuthIT extends AbstractApiIntegrationTest {
 
     @Test
     void refresh_rotatedToken_cannotBeReused() {
-        String first = cookieValue(login(newUser().username(), PASSWORD), "refresh_token");
+        ApiUser user = newUser();
+        String first = cookieValue(login(user.username(), PASSWORD), "refresh_token");
         ResponseEntity<String> rotated = refresh(first);
 
         assertThat(rotated.getStatusCode().value()).isEqualTo(200);
         assertThat(settingsWithBearer(cookieValue(rotated, "auth_token")).getStatusCode().value()).isEqualTo(200);
+        assertThat(refresh(first).getStatusCode().value()).as("inside the grace window").isEqualTo(200);
+
+        jdbc.update("UPDATE refresh_tokens SET rotated_at = now() - interval '31 seconds' WHERE user_id = ?", user.id());
+
         assertErrorShape(refresh(first), 401);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", Integer.class, user.id()))
+                .isZero();
     }
 
     @Test
@@ -185,7 +192,6 @@ class AuthIT extends AbstractApiIntegrationTest {
         assertErrorShape(refresh(refreshToken), 401);
     }
 
-    @Disabled("BUG-15: logout only revokes the access token from the cookie, not from the Authorization header")
     @Test
     void logout_bearerToken_isRevoked() {
         ApiUser user = newUser();
@@ -194,6 +200,24 @@ class AuthIT extends AbstractApiIntegrationTest {
                 Map.of(HttpHeaders.AUTHORIZATION, "Bearer " + user.token()));
 
         assertThat(settingsWithBearer(user.token()).getStatusCode().value()).isEqualTo(401);
+    }
+
+    @Test
+    void logout_differentTokensInCookieAndHeader_revokesBoth() {
+        ApiUser user = newUser();
+        String bearer = jwtUtil.generateToken(user.username(), Role.USER);
+
+        call(HttpMethod.POST, "/api/users/logout", user, null, Map.of(HttpHeaders.AUTHORIZATION, "Bearer " + bearer));
+
+        assertThat(settingsWithBearer(user.token()).getStatusCode().value()).isEqualTo(401);
+        assertThat(settingsWithBearer(bearer).getStatusCode().value()).isEqualTo(401);
+    }
+
+    @ParameterizedTest
+    @MethodSource("invalidTokens")
+    void logout_invalidBearerToken_stillReturns204(String token) {
+        assertThat(call(HttpMethod.POST, "/api/users/logout", null, null,
+                Map.of(HttpHeaders.AUTHORIZATION, "Bearer " + token)).getStatusCode().value()).isEqualTo(204);
     }
 
     @Test

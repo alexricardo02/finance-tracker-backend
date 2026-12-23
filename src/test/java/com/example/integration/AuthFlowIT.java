@@ -8,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.web.client.TestRestTemplate;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.http.*;
+import org.springframework.jdbc.core.JdbcTemplate;
 
 import java.util.List;
 
@@ -29,6 +30,9 @@ class AuthFlowIT extends AbstractIntegrationTest {
 
     @Autowired
     ObjectMapper objectMapper;
+
+    @Autowired
+    JdbcTemplate jdbc;
 
     private String baseUrl() {
         return "http://localhost:" + port + "/api/users";
@@ -98,7 +102,7 @@ class AuthFlowIT extends AbstractIntegrationTest {
         // WHY: Rotated refresh token must be different; reuse of the old one must fail.
         assertThat(newRefreshToken).isNotEqualTo(refreshToken);
 
-        // ── 5. Old refresh token must be rejected after rotation ──────────────
+        // ── 5. Old refresh token: accepted inside the grace window, rejected after it ──
         HttpHeaders oldRefreshHeaders = new HttpHeaders();
         oldRefreshHeaders.add(HttpHeaders.COOKIE, "refresh_token=" + refreshToken);
 
@@ -107,7 +111,20 @@ class AuthFlowIT extends AbstractIntegrationTest {
                 HttpMethod.POST,
                 new HttpEntity<>(oldRefreshHeaders),
                 String.class);
-        assertThat(reuseOldResp.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(reuseOldResp.getStatusCode()).isEqualTo(HttpStatus.OK);
+        assertThat(extractCookieValue(extractCookieHeader(
+                reuseOldResp.getHeaders().get(HttpHeaders.SET_COOKIE), "refresh_token"), "refresh_token"))
+                .isEqualTo(newRefreshToken);
+
+        jdbc.update("UPDATE refresh_tokens SET rotated_at = now() - interval '31 seconds' WHERE token = ?", newRefreshToken);
+        ResponseEntity<String> reuseAfterWindowResp = restTemplate.exchange(
+                baseUrl() + "/refresh",
+                HttpMethod.POST,
+                new HttpEntity<>(oldRefreshHeaders),
+                String.class);
+        assertThat(reuseAfterWindowResp.getStatusCode()).isEqualTo(HttpStatus.UNAUTHORIZED);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE token = ?", Integer.class, newRefreshToken))
+                .isZero();
 
         // ── 6. Logout — blacklist the access token ────────────────────────────
         HttpHeaders logoutHeaders = new HttpHeaders();

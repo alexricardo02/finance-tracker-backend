@@ -1,6 +1,8 @@
 package com.example.controllers;
 
-import com.example.exceptions.InvalidCredentialsException;
+import com.example.exceptions.DependencyOutage;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.example.dataTransferObjects.DeleteAccountRequestDTO;
 
@@ -27,6 +29,7 @@ import com.example.security.TokenBlacklistService;
 import com.example.service.RefreshTokenService;
 import com.example.service.UserService;
 
+import io.jsonwebtoken.JwtException;
 import jakarta.servlet.http.Cookie;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
@@ -34,6 +37,8 @@ import jakarta.validation.Valid;
 @RestController
 @RequestMapping("/api/users")
 public class UserController {
+
+    private static final Logger log = LoggerFactory.getLogger(UserController.class);
 
 	@Autowired private PasswordResetService passwordResetService;
     @Autowired private UserService userService;
@@ -84,16 +89,12 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        RefreshToken tokenDB = refreshTokenService.findByToken(requestRefreshToken)
-                .orElseThrow(() -> new InvalidCredentialsException("Invalid refresh token"));
-        refreshTokenService.verifyExpiration(tokenDB);
-
-        User user = tokenDB.getUser();
+        RefreshToken session = refreshTokenService.refresh(requestRefreshToken);
+        User user = session.getUser();
         String newAccessToken = jwtUtil.generateToken(user.getUsername(), user.getRole());
-        RefreshToken rotated = refreshTokenService.rotateRefreshToken(tokenDB);
 
         ResponseCookie accessCookie = cookieUtil.buildAccessTokenCookie(newAccessToken, jwtUtil.getExpirationSeconds());
-        ResponseCookie refreshCookie = cookieUtil.buildRefreshTokenCookie(rotated.getToken(), 7 * 24 * 60 * 60);
+        ResponseCookie refreshCookie = cookieUtil.buildRefreshTokenCookie(session.getToken(), 7 * 24 * 60 * 60);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
@@ -103,23 +104,53 @@ public class UserController {
 
     @PostMapping("/logout")
     public ResponseEntity<?> logout(HttpServletRequest request) {
-        String accessToken = extractCookie(request, "auth_token");
         String refreshTokenValue = extractCookie(request, "refresh_token");
 
-        if (accessToken != null) {
-            try {
-                tokenBlacklistService.blacklist(jwtUtil.extractJti(accessToken),
-                        jwtUtil.getRemainingValiditySeconds(accessToken));
-            } catch (Exception ignored) {}
+        // The session must end even when the access token cannot be revoked, because the frontend treats the
+        // user as logged out whatever the answer is.
+        RuntimeException outage = null;
+        try {
+            // Either one can authenticate a request, and a client may send two different tokens
+            revoke(extractCookie(request, "auth_token"));
+            revoke(extractBearerToken(request));
+        } catch (RuntimeException e) {
+            if (!DependencyOutage.isCauseOf(e)) {
+                throw e;
+            }
+            outage = e;
         }
         if (refreshTokenValue != null) {
             refreshTokenService.deleteByToken(refreshTokenValue);
         }
 
-        return ResponseEntity.noContent()
+        ResponseEntity<?> result = ResponseEntity.noContent().build();
+        if (outage != null) {
+            log.error("Logout ended the session but could not revoke the access token", outage);
+            result = DependencyOutage.response();
+        }
+        return ResponseEntity.status(result.getStatusCode())
+                .headers(result.getHeaders())
                 .header(HttpHeaders.SET_COOKIE, cookieUtil.clearCookie("auth_token").toString())
                 .header(HttpHeaders.SET_COOKIE, cookieUtil.clearCookie("refresh_token").toString())
-                .build();
+                .body(result.getBody());
+    }
+
+    private void revoke(String accessToken) {
+        if (accessToken == null) return;
+        String jti;
+        long remainingSeconds;
+        try {
+            jti = jwtUtil.extractJti(accessToken);
+            remainingSeconds = jwtUtil.getRemainingValiditySeconds(accessToken);
+        } catch (JwtException | IllegalArgumentException e) {
+            return; // Expired or not issued by us: there is nothing to revoke
+        }
+        tokenBlacklistService.blacklist(jti, remainingSeconds);
+    }
+
+    private String extractBearerToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        return header != null && header.startsWith("Bearer ") ? header.substring(7) : null;
     }
 
     private String extractCookie(HttpServletRequest request, String name) {

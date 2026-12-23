@@ -4,14 +4,22 @@ import com.example.dataTransferObjects.ExchangeRateResponseDTO;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.MethodSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientException;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.io.IOException;
+import java.net.http.HttpTimeoutException;
 import java.time.LocalDate;
 import java.util.Map;
+import java.util.concurrent.CancellationException;
+import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -61,6 +69,28 @@ class ExchangeRateServiceTest {
         when(frankfurterUriSpec.uri(anyString())).thenReturn(frankfurterHeadersSpec);
         when(frankfurterHeadersSpec.retrieve()).thenReturn(frankfurterResponseSpec);
         when(frankfurterResponseSpec.body(Map.class)).thenReturn(Map.of("rates", Map.of(to, rate)));
+    }
+
+    // All three have been seen for the same timeout, the first one mostly on slow machines
+    static Stream<RuntimeException> timeouts() {
+        return Stream.of(
+                new CancellationException(),
+                new ResourceAccessException("timeout", new HttpTimeoutException("Request timed out")),
+                new RestClientException("timeout", new IOException("closed")));
+    }
+
+    @ParameterizedTest
+    @MethodSource("timeouts")
+    void rateLookups_timeout_failTheSameWayWhateverTheClientThrows(RuntimeException timeout) {
+        mockDolarApi(1000.0);
+        mockFrankfurter(0.9, "EUR");
+        when(dolarResponseSpec.body(ExchangeRateResponseDTO.class)).thenThrow(timeout);
+        when(frankfurterResponseSpec.body(Map.class)).thenThrow(timeout);
+
+        assertThatThrownBy(() -> exchangeRateService.getOficialRate())
+                .isExactlyInstanceOf(RuntimeException.class).hasMessageStartingWith("Exchange rate service unavailable");
+        assertThatThrownBy(() -> exchangeRateService.getRateFromFrankfurter("USD", "EUR", LocalDate.of(2026, 7, 1)))
+                .isExactlyInstanceOf(RuntimeException.class).hasMessageStartingWith("Exchange rate service unavailable");
     }
 
     @Test

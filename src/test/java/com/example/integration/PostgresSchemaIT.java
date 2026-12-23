@@ -11,7 +11,7 @@ import com.example.repository.OutboxEventRepository;
 import com.example.repository.PasswordResetTokenRepository;
 import com.example.repository.RefreshTokenRepository;
 import com.example.repository.UserRepository;
-import org.junit.jupiter.api.Disabled;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -81,6 +81,16 @@ class PostgresSchemaIT extends AbstractIntegrationTest {
         assertThat(String.join("\n", plan)).contains(index);
     }
 
+    // An open or refilled pool keeps the Neon compute awake and uses up the free quota.
+    @Test
+    void connectionPool_withoutTraffic_canEmptyItself() throws Exception {
+        HikariDataSource pool = jdbc.getDataSource().unwrap(HikariDataSource.class);
+
+        assertThat(pool.getMinimumIdle()).isZero();
+        assertThat(pool.getKeepaliveTime()).isZero();
+        assertThat(pool.getIdleTimeout()).isEqualTo(60_000);
+    }
+
     @Test
     void users_usernameAndEmailAreUnique() {
         User first = user();
@@ -99,14 +109,6 @@ class PostgresSchemaIT extends AbstractIntegrationTest {
 
         assertThat(jdbc.queryForObject("SELECT is_active FROM users WHERE user_id = ?", Boolean.class, user.getUserId())).isFalse();
         assertThat(users.existsByUsername(user.getUsername())).isFalse();
-    }
-
-    @Disabled("BUG-19: derived findUserIdByUsername returns User, not Integer, and throws at runtime")
-    @Test
-    void users_findUserIdByUsername_returnsTheId() {
-        User user = user();
-
-        assertThat(users.findUserIdByUsername(user.getUsername())).isEqualTo(user.getUserId());
     }
 
     @Test
@@ -164,12 +166,23 @@ class PostgresSchemaIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void refreshToken_oneRowPerUser() {
+    void refreshToken_severalRowsPerUser_areAllowed() {
         User user = user();
         refreshTokens.saveAndFlush(refreshToken(user));
+        refreshTokens.saveAndFlush(refreshToken(user));
 
-        assertThatThrownBy(() -> refreshTokens.saveAndFlush(refreshToken(user)))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", Integer.class, user.getUserId()))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void refreshToken_sameTokenTwice_isRejected() {
+        User user = user();
+        RefreshToken original = refreshTokens.saveAndFlush(refreshToken(user));
+        RefreshToken copy = refreshToken(user);
+        copy.setToken(original.getToken());
+
+        assertThatThrownBy(() -> refreshTokens.saveAndFlush(copy)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

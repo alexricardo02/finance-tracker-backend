@@ -85,7 +85,15 @@ public class IdempotencyFilter extends OncePerRequestFilter {
         }
 
         ContentCachingResponseWrapper wrappedResponse = new ContentCachingResponseWrapper(response);
-        chain.doFilter(request, wrappedResponse);
+        boolean completed = false;
+        try {
+            chain.doFilter(request, wrappedResponse);
+            completed = true;
+        } finally {
+            if (!completed) {
+                releaseAfterFailure(userId, idempotencyKey);
+            }
+        }
 
         if (wrappedResponse.getStatus() >= 200 && wrappedResponse.getStatus() < 300) {
             byte[] bodyBytes = wrappedResponse.getContentAsByteArray();
@@ -99,11 +107,24 @@ public class IdempotencyFilter extends OncePerRequestFilter {
             });
         } else {
             // If it failed, release the key to allow a retry with the same Idempotency-Key
-            idempotencyKeyRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey)
-                    .ifPresent(idempotencyKeyRepository::delete);
+            release(userId, idempotencyKey);
         }
 
         wrappedResponse.copyBodyToResponse();
+    }
+
+    private void release(Integer userId, String idempotencyKey) {
+        idempotencyKeyRepository.findByUserIdAndIdempotencyKey(userId, idempotencyKey)
+                .ifPresent(idempotencyKeyRepository::delete);
+    }
+
+    // The exception of the request is the one worth reporting, so a failed release is only logged.
+    private void releaseAfterFailure(Integer userId, String idempotencyKey) {
+        try {
+            release(userId, idempotencyKey);
+        } catch (RuntimeException e) {
+            logger.warn("Idempotency key could not be released; retries with it get 409 until the cleanup", e);
+        }
     }
 
     private Integer authenticatedUserId() {

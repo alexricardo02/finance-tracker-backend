@@ -1,6 +1,7 @@
 package com.example.controllers;
 
 import com.example.dataTransferObjects.*;
+import com.example.exceptions.InvalidCredentialsException;
 import com.example.models.RefreshToken;
 import com.example.models.Role;
 import com.example.models.User;
@@ -18,6 +19,7 @@ import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseCookie;
@@ -26,9 +28,9 @@ import org.springframework.http.ResponseEntity;
 import java.security.Principal;
 import java.time.Instant;
 import java.util.Date;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.*;
 import static org.mockito.Mockito.*;
 
@@ -108,8 +110,6 @@ class UserControllerTest {
     @Test
     void refreshToken_validRefreshCookie_returns200WithNewCookies() {
         HttpServletRequest request = mockRequestWithCookie("refresh_token", "refresh-uuid");
-        when(refreshTokenService.findByToken("refresh-uuid")).thenReturn(Optional.of(refreshToken));
-        when(refreshTokenService.verifyExpiration(refreshToken)).thenReturn(refreshToken);
         when(jwtUtil.generateToken("john", Role.USER)).thenReturn("new-access-jwt");
         when(jwtUtil.getExpirationSeconds()).thenReturn(900L);
 
@@ -117,7 +117,7 @@ class UserControllerTest {
         rotated.setUser(user);
         rotated.setToken("new-refresh-uuid");
         rotated.setExpiryDate(Instant.now().plusSeconds(600000));
-        when(refreshTokenService.rotateRefreshToken(refreshToken)).thenReturn(rotated);
+        when(refreshTokenService.refresh("refresh-uuid")).thenReturn(rotated);
 
         ResponseCookie newAccess  = ResponseCookie.from("auth_token", "new-access-jwt").httpOnly(true).build();
         ResponseCookie newRefresh = ResponseCookie.from("refresh_token", "new-refresh-uuid").httpOnly(true).build();
@@ -129,6 +129,16 @@ class UserControllerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.OK);
         assertThat(response.getHeaders().get(HttpHeaders.SET_COOKIE))
                 .contains(newAccess.toString(), newRefresh.toString());
+    }
+
+    @Test
+    void refreshToken_rejectedByTheService_issuesNoAccessToken() {
+        HttpServletRequest request = mockRequestWithCookie("refresh_token", "refresh-uuid");
+        when(refreshTokenService.refresh("refresh-uuid")).thenThrow(new InvalidCredentialsException("Invalid refresh token"));
+
+        assertThatThrownBy(() -> userController.refreshToken(request)).isInstanceOf(InvalidCredentialsException.class);
+
+        verifyNoInteractions(jwtUtil);
     }
 
     @Test
@@ -156,6 +166,25 @@ class UserControllerTest {
 
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NO_CONTENT);
         verify(tokenBlacklistService).blacklist("jti-123", 600L);
+        verify(refreshTokenService).deleteByToken("refresh-uuid");
+    }
+
+    @Test
+    void logout_blacklistUnavailable_endsTheSessionAndClearsCookiesBeforeReturning503() {
+        HttpServletRequest request = mockRequestWithCookies(
+                new Cookie("auth_token", "access-jwt"),
+                new Cookie("refresh_token", "refresh-uuid"));
+        when(jwtUtil.extractJti("access-jwt")).thenReturn("jti-123");
+        when(jwtUtil.getRemainingValiditySeconds("access-jwt")).thenReturn(600L);
+        doThrow(new RedisConnectionFailureException("down")).when(tokenBlacklistService).blacklist("jti-123", 600L);
+        when(cookieUtil.clearCookie("auth_token")).thenReturn(clearCookie);
+        when(cookieUtil.clearCookie("refresh_token")).thenReturn(clearCookie);
+
+        ResponseEntity<?> response = userController.logout(request);
+
+        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.SERVICE_UNAVAILABLE);
+        assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isNotBlank();
+        assertThat(response.getHeaders().get(HttpHeaders.SET_COOKIE)).hasSize(2);
         verify(refreshTokenService).deleteByToken("refresh-uuid");
     }
 

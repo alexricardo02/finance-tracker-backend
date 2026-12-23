@@ -130,6 +130,8 @@ public class IncomeService {
 	@Transactional
 	public IncomeResponseDTO saveIncome(IncomeRequestDTO requestDTO, String username) {
 
+		userRepository.lockPrimaryCurrency(username);
+
 		if (requestDTO.getAmount() == null) {
 			throw new BadRequestException("Amount is required");
 		}
@@ -220,6 +222,8 @@ public class IncomeService {
 
 	@Transactional
 	public IncomeResponseDTO updateIncome(Integer incomeId, IncomeRequestDTO incomeRequestDTO, String username) {
+
+		userRepository.lockPrimaryCurrency(username);
 
 		Income existingIncome = incomeRepository.findById(incomeId)
 				.orElseThrow(() -> new ResourceNotFoundException("Income not found"));

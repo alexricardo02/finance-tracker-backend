@@ -1,11 +1,16 @@
 package com.example.integration;
 
+import com.example.service.ExchangeRateService;
 import com.fasterxml.jackson.databind.JsonNode;
-import org.junit.jupiter.api.Disabled;
+import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
+import io.github.resilience4j.retry.Retry;
+import io.github.resilience4j.retry.RetryRegistry;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
 
+import java.time.LocalDate;
 import java.util.List;
 import java.util.Map;
 
@@ -16,11 +21,16 @@ import static com.github.tomakehurst.wiremock.client.WireMock.getRequestedFor;
 import static com.github.tomakehurst.wiremock.client.WireMock.okJson;
 import static com.github.tomakehurst.wiremock.client.WireMock.serverError;
 import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
+import static com.github.tomakehurst.wiremock.stubbing.Scenario.STARTED;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ExchangeRateClientIT extends AbstractApiIntegrationTest {
 
     private static final String DOLAR_PATH = "/v1/dolares/oficial";
+
+    @Autowired private CircuitBreakerRegistry circuitBreakers;
+    @Autowired private RetryRegistry retryRegistry;
+    @Autowired private ExchangeRateService exchangeRateService;
 
     private ResponseEntity<String> usdArs() {
         return call(HttpMethod.GET, "/api/exchange-rate/usd-ars", newUser(), null);
@@ -53,7 +63,6 @@ class ExchangeRateClientIT extends AbstractApiIntegrationTest {
         assertFallback(usdArs());
     }
 
-    @Disabled("BUG-14: the circuit breaker fallback runs inside Retry, so failed calls are never retried")
     @Test
     void usdArs_upstream500_isRetriedThreeTimes() {
         FX_API.stubFor(get(urlPathEqualTo(DOLAR_PATH)).willReturn(serverError()));
@@ -61,6 +70,34 @@ class ExchangeRateClientIT extends AbstractApiIntegrationTest {
         usdArs();
 
         FX_API.verify(3, getRequestedFor(urlPathEqualTo(DOLAR_PATH)));
+    }
+
+    // The fallback stores the amount with a rate of 1.0, so one failed attempt must not be enough to reach it.
+    @Test
+    void conversion_frankfurterFailsOnce_isRetriedAndStoresTheRealRate() {
+        FX_API.stubFor(get(urlPathEqualTo("/v1/" + TX_DATE)).inScenario("hiccup")
+                .whenScenarioStateIs(STARTED).willReturn(serverError()).willSetStateTo("recovered"));
+        FX_API.stubFor(get(urlPathEqualTo("/v1/" + TX_DATE)).inScenario("hiccup")
+                .whenScenarioStateIs("recovered").willReturn(okJson("{\"rates\":{\"USD\":2.0}}")));
+        ApiUser user = newUser();
+
+        call(HttpMethod.POST, "/api/incomes", user, incomeBody(100, "EUR", TX_DATE, "x"));
+
+        assertThat(storedPrimaryAmounts(user)).containsExactly(200.0);
+        FX_API.verify(2, getRequestedFor(urlPathEqualTo("/v1/" + TX_DATE)));
+    }
+
+    @Test
+    void usdArs_openCircuitBreaker_answersWithTheFallbackWithoutRetrying() {
+        stubDolarOficial(1000.0);
+        circuitBreakers.circuitBreaker("exchangeRate").transitionToOpenState();
+        Retry.Metrics retries = retryRegistry.retry("exchangeRate").getMetrics();
+        long retriedBefore = retries.getNumberOfFailedCallsWithRetryAttempt();
+
+        assertFallback(usdArs());
+
+        assertThat(retries.getNumberOfFailedCallsWithRetryAttempt()).isEqualTo(retriedBefore);
+        FX_API.verify(0, getRequestedFor(urlPathEqualTo(DOLAR_PATH)));
     }
 
     @Test
@@ -75,6 +112,32 @@ class ExchangeRateClientIT extends AbstractApiIntegrationTest {
         FX_API.stubFor(get(urlPathEqualTo(DOLAR_PATH)).willReturn(okJson("{}").withFixedDelay(2500)));
 
         assertFallback(usdArs());
+    }
+
+    // The delayed answers are real rates, so waiting for them would not end in the fallback. The attempts are
+    // counted by the circuit breaker, because on a slow machine one may be cut off before it is even sent.
+    @Test
+    void usdArs_headersNeverArriveInTime_isRetriedAndEndsInTheFallback() {
+        FX_API.stubFor(get(urlPathEqualTo(DOLAR_PATH)).willReturn(
+                okJson("{\"compra\":990.0,\"venta\":1000.0,\"casa\":\"oficial\"}").withFixedDelay(30_000)));
+
+        assertThat(exchangeRateService.getOficialRate().getCasa()).isEqualTo("fallback");
+
+        assertThat(failedAttempts()).isEqualTo(3);
+    }
+
+    @Test
+    void frankfurterRate_headersNeverArriveInTime_isRetriedAndEndsInTheFallback() {
+        FX_API.stubFor(get(urlPathEqualTo("/v1/" + TX_DATE)).willReturn(
+                okJson("{\"rates\":{\"USD\":2.0}}").withFixedDelay(30_000)));
+
+        assertThat(exchangeRateService.getRateFromFrankfurter("EUR", "USD", LocalDate.parse(TX_DATE))).isEqualTo(1.0);
+
+        assertThat(failedAttempts()).isEqualTo(3);
+    }
+
+    private int failedAttempts() {
+        return circuitBreakers.circuitBreaker("exchangeRate").getMetrics().getNumberOfFailedCalls();
     }
 
     @Test

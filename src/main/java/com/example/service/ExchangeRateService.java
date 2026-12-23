@@ -37,8 +37,10 @@ public class ExchangeRateService {
         }
 
     @Cacheable(value = "usd_ars_oficial", key = "'rate'")
-    @CircuitBreaker(name = "exchangeRate", fallbackMethod = "getOficialRateFallback")
-    @Retry(name = "exchangeRate")
+    // The retry wraps the circuit breaker, so the fallback belongs to the retry. On the breaker it would turn
+    // the first failure into a normal result and nothing would ever be retried.
+    @CircuitBreaker(name = "exchangeRate")
+    @Retry(name = "exchangeRate", fallbackMethod = "getOficialRateFallback")
     public ExchangeRateResponseDTO getOficialRate() {
         try {
             return dolarApiClient.get()
@@ -115,8 +117,8 @@ public class ExchangeRateService {
         return new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Exchange rate temporarily unavailable");
     }
 
-    @CircuitBreaker(name = "exchangeRate", fallbackMethod = "getRateFromFrankfurterFallback")
-    @Retry(name = "exchangeRate")
+    @CircuitBreaker(name = "exchangeRate")
+    @Retry(name = "exchangeRate", fallbackMethod = "getRateFromFrankfurterFallback")
     @SuppressWarnings("unchecked")
     public double getRateFromFrankfurter(String fromCurrency, String toCurrency, LocalDate date) {
         try {

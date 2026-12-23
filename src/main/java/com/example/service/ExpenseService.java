@@ -152,6 +152,8 @@ public class ExpenseService {
 	@Transactional
 	public ExpenseResponseDTO saveExpense(ExpenseRequestDTO requestDTO, String username) {
 
+		userRepository.lockPrimaryCurrency(username);
+
 		if (requestDTO == null) {
 			throw new BadRequestException("Request body is required");
 		}
@@ -220,6 +222,8 @@ public class ExpenseService {
 
 	@Transactional
 	public ExpenseResponseDTO updateExpense(int expenseId, ExpenseRequestDTO requestDTO, String username) {
+
+		userRepository.lockPrimaryCurrency(username);
 
 		Expense existingExpense = expenseRepository.findById(expenseId)
 				.orElseThrow(() -> new ResourceNotFoundException("Expense not found"));

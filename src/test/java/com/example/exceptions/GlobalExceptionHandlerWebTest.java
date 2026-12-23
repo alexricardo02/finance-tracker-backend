@@ -15,6 +15,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.transaction.CannotCreateTransactionException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -71,6 +72,9 @@ class GlobalExceptionHandlerWebTest {
     static class FailingController {
         @GetMapping("/runtime")
         void runtime() { throw new IllegalStateException(SENSITIVE); }
+
+        @GetMapping("/outage")
+        void outage() { throw new CannotCreateTransactionException(SENSITIVE); }
 
         @GetMapping("/checked")
         void checked() throws Exception { throw new java.io.IOException(SENSITIVE); }
@@ -146,6 +150,12 @@ class GlobalExceptionHandlerWebTest {
     @Test
     void runtimeException_returnsGeneric500WithoutInternals() throws Exception {
         assertGeneric(expectError(mvc.perform(get("/runtime")), 500, "An unexpected error occurred").andReturn());
+    }
+
+    @Test
+    void dependencyOutage_returnsGeneric503WithRetryAfter() throws Exception {
+        assertGeneric(expectError(mvc.perform(get("/outage")), 503, "Service temporarily unavailable")
+                .andExpect(header().string("Retry-After", "30")).andReturn());
     }
 
     @Test

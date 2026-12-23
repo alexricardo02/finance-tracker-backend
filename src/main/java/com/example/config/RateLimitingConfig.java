@@ -8,7 +8,10 @@ import org.springframework.context.annotation.Configuration;
 
 import io.github.bucket4j.distributed.proxy.ProxyManager;
 import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
+import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
+import io.lettuce.core.SocketOptions;
+import io.lettuce.core.TimeoutOptions;
 
 @Configuration
 public class RateLimitingConfig {
@@ -25,6 +28,12 @@ public class RateLimitingConfig {
     @Value("${spring.data.redis.ssl.enabled}")
     private boolean sslEnabled;
 
+    @Value("${spring.data.redis.timeout}")
+    private Duration commandTimeout;
+
+    @Value("${spring.data.redis.connect-timeout}")
+    private Duration connectTimeout;
+
     @Bean
     public RedisClient redisClient() {
         String scheme = sslEnabled ? "rediss" : "redis";
@@ -36,7 +45,14 @@ public class RateLimitingConfig {
             redisUri = String.format("%s://%s:%d", scheme, redisHost, redisPort);
         }
         
-        return RedisClient.create(redisUri);
+        // Bucket4j waits for the answer without a limit of its own, so without these a request would hang
+        // for as long as Redis is down.
+        RedisClient client = RedisClient.create(redisUri);
+        client.setOptions(ClientOptions.builder()
+                .socketOptions(SocketOptions.builder().connectTimeout(connectTimeout).build())
+                .timeoutOptions(TimeoutOptions.enabled(commandTimeout))
+                .build());
+        return client;
     }
     
     @Bean

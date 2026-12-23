@@ -58,10 +58,6 @@ public class UserService {
         return dto;
     }
     
-    public Integer findUserIdByUsername(String username) {
-    	return userRepository.findUserIdByUsername(username);
-    }
-	
 	@Transactional
 	public UserProfileDTO  saveUser(UserRegistrationDTO  registrationDTO) {
 		if (userRepository.existsByEmail(registrationDTO.getEmail())) {
