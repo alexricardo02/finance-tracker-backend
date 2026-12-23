@@ -19,6 +19,12 @@ import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
 @Component
 public class PrimaryCurrencyChangedListener {
 
@@ -32,11 +38,11 @@ public class PrimaryCurrencyChangedListener {
 
     // The settings request has already recalculated everything, so this is a second pass that repairs amounts
     // stored while the FX provider was down. It must never make them worse: an event can arrive late, when the
-    // user has moved on to another currency, and the row lock keeps them from changing it halfway through.
+    // user has moved on to another currency, and the lock keeps them from changing it halfway through.
     @RabbitListener(queues = RabbitMQConfig.CURRENCY_QUEUE)
     @Transactional
     public void onPrimaryCurrencyChanged(PrimaryCurrencyChangedEvent event) {
-        boolean stillCurrent = userRepository.findByIdForUpdate(event.getUserId())
+        boolean stillCurrent = userRepository.lockPrimaryCurrency(event.getUserId())
                 .filter(user -> event.getNewCurrency().equals(user.getPrimaryCurrency()))
                 .isPresent();
         if (!stillCurrent) {
@@ -57,27 +63,36 @@ public class PrimaryCurrencyChangedListener {
         String newCurrency = event.getNewCurrency();
         log.info("Recalculating amounts to {} for user {}", newCurrency, event.getUsername());
 
-        incomeRepository.findByUserUserId(event.getUserId(), Pageable.unpaged() )
-                .forEach(income -> {
-                    double rate = exchangeRateService.getConversionRate(
-                            income.getCurrency(), newCurrency, income.getDate());
-                    if (keepStoredWithoutRate && isFallback(rate, income.getCurrency(), newCurrency)) return;
-                    income.setAmountPrimaryCurrency(Money.convert(income.getAmount(), rate));
-                    incomeRepository.save(income);
-                });
-
-        expenseRepository.findByUserUserId(event.getUserId(), Pageable.unpaged())
-                .forEach(expense -> {
-                    double rate = exchangeRateService.getConversionRate(
-                            expense.getCurrency(), newCurrency, expense.getExpenseDate());
-                    if (keepStoredWithoutRate && isFallback(rate, expense.getCurrency(), newCurrency)) return;
-                    expense.setAmountPrimaryCurrency(Money.convert(expense.getExpenseAmount(), rate));
-                    expenseRepository.save(expense);
-                });
+        // Written at the end, so that no row stays locked while waiting for the FX provider
+        List<Runnable> updates = new ArrayList<>();
+        for (Income income : incomeRepository.findByUserUserId(event.getUserId(), Pageable.unpaged())) {
+            convert(income.getAmount(), income.getCurrency(), income.getDate(), income.getAmountPrimaryCurrency(),
+                    newCurrency, keepStoredWithoutRate)
+                    .ifPresent(converted -> updates.add(() -> incomeRepository.updateConvertedAmount(income.getIncomeId(),
+                            income.getAmount(), income.getCurrency(), income.getDate(), converted)));
+        }
+        for (Expense expense : expenseRepository.findByUserUserId(event.getUserId(), Pageable.unpaged())) {
+            convert(expense.getExpenseAmount(), expense.getCurrency(), expense.getExpenseDate(), expense.getAmountPrimaryCurrency(),
+                    newCurrency, keepStoredWithoutRate)
+                    .ifPresent(converted -> updates.add(() -> expenseRepository.updateConvertedAmount(expense.getExpenseID(),
+                            expense.getExpenseAmount(), expense.getCurrency(), expense.getExpenseDate(), converted)));
+        }
+        updates.forEach(Runnable::run);
 
         cacheService.evictUserFinancialCache(event.getUsername());
         log.info("Recalculation finished for user {}", event.getUsername());
      }
+
+    // Empty when the stored amount has to stay as it is
+    private Optional<BigDecimal> convert(BigDecimal amount, String currency, LocalDate date, BigDecimal stored,
+                                         String newCurrency, boolean keepStoredWithoutRate) {
+        double rate = exchangeRateService.getConversionRate(currency, newCurrency, date);
+        if (keepStoredWithoutRate && isFallback(rate, currency, newCurrency)) {
+            return Optional.empty();
+        }
+        BigDecimal converted = Money.convert(amount, rate);
+        return stored != null && stored.compareTo(converted) == 0 ? Optional.empty() : Optional.of(converted);
+    }
 
     // The FX client answers 1.0 when it has no rate
     private static boolean isFallback(double rate, String from, String to) {

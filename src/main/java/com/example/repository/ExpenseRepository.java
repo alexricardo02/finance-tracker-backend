@@ -72,6 +72,13 @@ public interface ExpenseRepository extends JpaRepository<Expense, Integer>, JpaS
             )
 	BigDecimal getTotalExpenseAmountByDayAndUser(@Param("day") Integer day, @Param("userId") Integer userId);
 
+    // Leaves the row alone if it was edited after it was read: that edit has already converted it.
+    @Modifying
+    @Query("UPDATE Expense t SET t.amountPrimaryCurrency = :converted " +
+            "WHERE t.id = :id AND t.amount = :amount AND t.currency = :currency AND t.date = :date")
+    int updateConvertedAmount(@Param("id") Integer id, @Param("amount") BigDecimal amount, @Param("currency") String currency,
+            @Param("date") LocalDate date, @Param("converted") BigDecimal converted);
+
     @Modifying
     @Query(value = "DELETE FROM expenses WHERE user_id = :userId", nativeQuery = true)
     void hardDeleteAllByUserId(@Param("userId") Integer userId);

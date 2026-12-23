@@ -21,9 +21,16 @@ public interface UserRepository extends JpaRepository<User, Integer>{
 	
     Optional<User> findByUsername(String username);
     
-    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    // Whoever converts amounts to the primary currency holds this lock until the commit, so that the currency
+    // cannot change in between. It is shared: only a currency change has to wait. Take it before loading
+    // anything else, because a user that is already loaded keeps the currency it was read with.
+    @Lock(LockModeType.PESSIMISTIC_READ)
+    @Query("SELECT u FROM User u WHERE u.username = :username")
+    Optional<User> lockPrimaryCurrency(@Param("username") String username);
+
+    @Lock(LockModeType.PESSIMISTIC_READ)
     @Query("SELECT u FROM User u WHERE u.id = :userId")
-    Optional<User> findByIdForUpdate(@Param("userId") Integer userId);
+    Optional<User> lockPrimaryCurrency(@Param("userId") Integer userId);
 
     Optional<User> findByEmail(String email);
 

@@ -35,6 +35,7 @@ public class ImportService {
 
     @Transactional
     public ImportResultDTO importTransactions(List<TransactionImportRowDTO> rows, String username) {
+        userRepository.lockPrimaryCurrency(username);
         User user = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResourceNotFoundException("User not found"));
 

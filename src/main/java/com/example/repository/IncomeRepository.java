@@ -70,6 +70,13 @@ public interface IncomeRepository extends JpaRepository<Income, Integer>, JpaSpe
 		        )
 		BigDecimal getTotalIncomeAmountBetweenAndUser(@Param("startDate") LocalDate startDate, @Param("endDate") LocalDate endDate, @Param("userId") Integer userId);
 
+		// Leaves the row alone if it was edited after it was read: that edit has already converted it.
+		@Modifying
+		@Query("UPDATE Income t SET t.amountPrimaryCurrency = :converted " +
+		        "WHERE t.incomeId = :id AND t.amount = :amount AND t.currency = :currency AND t.date = :date")
+		int updateConvertedAmount(@Param("id") Integer id, @Param("amount") BigDecimal amount, @Param("currency") String currency,
+		        @Param("date") LocalDate date, @Param("converted") BigDecimal converted);
+
 		@Modifying
 		@Query(value = "DELETE FROM incomes WHERE user_id = :userId", nativeQuery = true)
 		void hardDeleteAllByUserId(@Param("userId") Integer userId);
