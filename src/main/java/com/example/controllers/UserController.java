@@ -104,14 +104,15 @@ public class UserController {
 
     @PostMapping("/logout")
     public ResponseEntity<?> logout(HttpServletRequest request) {
-        String accessToken = extractCookie(request, "auth_token");
         String refreshTokenValue = extractCookie(request, "refresh_token");
 
         // The session must end even when the access token cannot be revoked, because the frontend treats the
         // user as logged out whatever the answer is.
         RuntimeException outage = null;
         try {
-            revoke(accessToken);
+            // Either one can authenticate a request, and a client may send two different tokens
+            revoke(extractCookie(request, "auth_token"));
+            revoke(extractBearerToken(request));
         } catch (RuntimeException e) {
             if (!DependencyOutage.isCauseOf(e)) {
                 throw e;
@@ -145,6 +146,11 @@ public class UserController {
             return; // Expired or not issued by us: there is nothing to revoke
         }
         tokenBlacklistService.blacklist(jti, remainingSeconds);
+    }
+
+    private String extractBearerToken(HttpServletRequest request) {
+        String header = request.getHeader(HttpHeaders.AUTHORIZATION);
+        return header != null && header.startsWith("Bearer ") ? header.substring(7) : null;
     }
 
     private String extractCookie(HttpServletRequest request, String name) {
