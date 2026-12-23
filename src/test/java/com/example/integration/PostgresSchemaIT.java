@@ -164,12 +164,23 @@ class PostgresSchemaIT extends AbstractIntegrationTest {
     }
 
     @Test
-    void refreshToken_oneRowPerUser() {
+    void refreshToken_severalRowsPerUser_areAllowed() {
         User user = user();
         refreshTokens.saveAndFlush(refreshToken(user));
+        refreshTokens.saveAndFlush(refreshToken(user));
 
-        assertThatThrownBy(() -> refreshTokens.saveAndFlush(refreshToken(user)))
-                .isInstanceOf(DataIntegrityViolationException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", Integer.class, user.getUserId()))
+                .isEqualTo(2);
+    }
+
+    @Test
+    void refreshToken_sameTokenTwice_isRejected() {
+        User user = user();
+        RefreshToken original = refreshTokens.saveAndFlush(refreshToken(user));
+        RefreshToken copy = refreshToken(user);
+        copy.setToken(original.getToken());
+
+        assertThatThrownBy(() -> refreshTokens.saveAndFlush(copy)).isInstanceOf(DataIntegrityViolationException.class);
     }
 
     @Test

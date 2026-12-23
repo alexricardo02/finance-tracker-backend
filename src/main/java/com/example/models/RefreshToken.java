@@ -12,7 +12,7 @@ public class RefreshToken {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @OneToOne
+    @ManyToOne
     @JoinColumn(name = "user_id", referencedColumnName = "user_id")
     private User user;
 
@@ -21,6 +21,11 @@ public class RefreshToken {
 
     @Column(nullable = false)
     private Instant expiryDate;
+
+    // The token replaced by the last rotation, still accepted for a short grace window.
+    private String previousToken;
+
+    private Instant rotatedAt;
     
     public RefreshToken() {}
     
@@ -35,5 +40,11 @@ public class RefreshToken {
     
     public Instant getExpiryDate() { return expiryDate; }
     public void setExpiryDate(Instant expiryDate) { this.expiryDate = expiryDate; }
+
+    public String getPreviousToken() { return previousToken; }
+    public void setPreviousToken(String previousToken) { this.previousToken = previousToken; }
+
+    public Instant getRotatedAt() { return rotatedAt; }
+    public void setRotatedAt(Instant rotatedAt) { this.rotatedAt = rotatedAt; }
 
 }

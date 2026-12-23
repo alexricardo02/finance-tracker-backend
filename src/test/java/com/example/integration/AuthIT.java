@@ -159,12 +159,19 @@ class AuthIT extends AbstractApiIntegrationTest {
 
     @Test
     void refresh_rotatedToken_cannotBeReused() {
-        String first = cookieValue(login(newUser().username(), PASSWORD), "refresh_token");
+        ApiUser user = newUser();
+        String first = cookieValue(login(user.username(), PASSWORD), "refresh_token");
         ResponseEntity<String> rotated = refresh(first);
 
         assertThat(rotated.getStatusCode().value()).isEqualTo(200);
         assertThat(settingsWithBearer(cookieValue(rotated, "auth_token")).getStatusCode().value()).isEqualTo(200);
+        assertThat(refresh(first).getStatusCode().value()).as("inside the grace window").isEqualTo(200);
+
+        jdbc.update("UPDATE refresh_tokens SET rotated_at = now() - interval '31 seconds' WHERE user_id = ?", user.id());
+
         assertErrorShape(refresh(first), 401);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM refresh_tokens WHERE user_id = ?", Integer.class, user.id()))
+                .isZero();
     }
 
     @Test

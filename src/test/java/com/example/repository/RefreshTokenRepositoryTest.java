@@ -59,18 +59,19 @@ class RefreshTokenRepositoryTest {
     }
 
     @Test
-    void findByUserId_returnsMatchingToken() {
+    void deleteByToken_previousTokenOfTheSession_removesIt() {
         RefreshToken token = new RefreshToken();
         token.setUser(user);
-        token.setToken("sample-refresh-token-2");
+        token.setToken("current-token");
+        token.setPreviousToken("previous-token");
         token.setExpiryDate(Instant.now().plus(7, ChronoUnit.DAYS));
         entityManager.persist(token);
         entityManager.flush();
 
-        Optional<RefreshToken> found = refreshTokenRepository.findByUserId(user.getUserId());
+        refreshTokenRepository.deleteByToken("previous-token");
+        entityManager.clear();
 
-        assertThat(found).isPresent();
-        assertThat(found.get().getToken()).isEqualTo("sample-refresh-token-2");
+        assertThat(refreshTokenRepository.findByToken("current-token")).isEmpty();
     }
 
     @Test

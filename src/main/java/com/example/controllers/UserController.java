@@ -1,6 +1,5 @@
 package com.example.controllers;
 
-import com.example.exceptions.InvalidCredentialsException;
 import org.springframework.beans.factory.annotation.Autowired;
 import com.example.dataTransferObjects.DeleteAccountRequestDTO;
 
@@ -84,16 +83,12 @@ public class UserController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
 
-        RefreshToken tokenDB = refreshTokenService.findByToken(requestRefreshToken)
-                .orElseThrow(() -> new InvalidCredentialsException("Invalid refresh token"));
-        refreshTokenService.verifyExpiration(tokenDB);
-
-        User user = tokenDB.getUser();
+        RefreshToken session = refreshTokenService.refresh(requestRefreshToken);
+        User user = session.getUser();
         String newAccessToken = jwtUtil.generateToken(user.getUsername(), user.getRole());
-        RefreshToken rotated = refreshTokenService.rotateRefreshToken(tokenDB);
 
         ResponseCookie accessCookie = cookieUtil.buildAccessTokenCookie(newAccessToken, jwtUtil.getExpirationSeconds());
-        ResponseCookie refreshCookie = cookieUtil.buildRefreshTokenCookie(rotated.getToken(), 7 * 24 * 60 * 60);
+        ResponseCookie refreshCookie = cookieUtil.buildRefreshTokenCookie(session.getToken(), 7 * 24 * 60 * 60);
 
         return ResponseEntity.ok()
                 .header(HttpHeaders.SET_COOKIE, accessCookie.toString())
