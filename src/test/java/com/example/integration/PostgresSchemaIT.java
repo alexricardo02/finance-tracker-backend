@@ -11,6 +11,7 @@ import com.example.repository.OutboxEventRepository;
 import com.example.repository.PasswordResetTokenRepository;
 import com.example.repository.RefreshTokenRepository;
 import com.example.repository.UserRepository;
+import com.zaxxer.hikari.HikariDataSource;
 import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -79,6 +80,16 @@ class PostgresSchemaIT extends AbstractIntegrationTest {
         List<String> plan = jdbc.queryForList("EXPLAIN " + query, String.class);
 
         assertThat(String.join("\n", plan)).contains(index);
+    }
+
+    // An open or refilled pool keeps the Neon compute awake and uses up the free quota.
+    @Test
+    void connectionPool_withoutTraffic_canEmptyItself() throws Exception {
+        HikariDataSource pool = jdbc.getDataSource().unwrap(HikariDataSource.class);
+
+        assertThat(pool.getMinimumIdle()).isZero();
+        assertThat(pool.getKeepaliveTime()).isZero();
+        assertThat(pool.getIdleTimeout()).isEqualTo(60_000);
     }
 
     @Test

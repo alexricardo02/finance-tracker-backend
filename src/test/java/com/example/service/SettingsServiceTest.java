@@ -3,12 +3,14 @@ package com.example.service;
 import com.example.exceptions.BadRequestException;
 import com.example.exceptions.ResourceNotFoundException;
 import com.example.dataTransferObjects.UserSettingsDTO;
+import com.example.events.OutboxEventSaved;
 import com.example.events.PrimaryCurrencyChangedEvent;
 import com.example.events.PrimaryCurrencyChangedListener;
 import com.example.models.OutboxEvent;
 import com.example.models.User;
 import com.example.repository.OutboxEventRepository;
 import com.example.repository.UserRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -17,6 +19,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.context.ApplicationEventPublisher;
 
 import java.util.Date;
 import java.util.Optional;
@@ -32,6 +35,7 @@ class SettingsServiceTest {
     @Mock private UserRepository userRepository;
     @Mock private RabbitTemplate rabbitTemplate;
     @Mock private OutboxEventRepository outboxEventRepository;
+    @Mock private ApplicationEventPublisher eventPublisher;
     @Mock private PrimaryCurrencyChangedListener currencyRecalculationHandler;
 
     @InjectMocks private SettingsService settingsService;
@@ -106,6 +110,23 @@ class SettingsServiceTest {
         verify(outboxEventRepository).save(outboxCaptor.capture());
         assertThat(outboxCaptor.getValue().getEventType()).isEqualTo("PRIMARY_CURRENCY_CHANGED");
         assertThat(outboxCaptor.getValue().getPayload()).contains("\"newCurrency\": \"EUR\"");
+        verify(eventPublisher).publishEvent(any(OutboxEventSaved.class));
+    }
+
+    @Test
+    void updatePrimaryCurrency_usernameWithQuotes_writesAReadablePayload() throws Exception {
+        user.setUsername("jo\"hn\\");
+        when(userRepository.findByUsername(user.getUsername())).thenReturn(Optional.of(user));
+
+        settingsService.updatePrimaryCurrency(user.getUsername(), "EUR");
+
+        ArgumentCaptor<OutboxEvent> outboxCaptor = ArgumentCaptor.forClass(OutboxEvent.class);
+        verify(outboxEventRepository).save(outboxCaptor.capture());
+        PrimaryCurrencyChangedEvent event = new ObjectMapper()
+                .readValue(outboxCaptor.getValue().getPayload(), PrimaryCurrencyChangedEvent.class);
+        assertThat(event.getUserId()).isEqualTo(1);
+        assertThat(event.getUsername()).isEqualTo("jo\"hn\\");
+        assertThat(event.getNewCurrency()).isEqualTo("EUR");
     }
 
     @Test

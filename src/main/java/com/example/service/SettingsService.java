@@ -4,6 +4,7 @@ import com.example.exceptions.BadRequestException;
 import com.example.exceptions.ResourceNotFoundException;
 import com.example.dataTransferObjects.UserSettingsDTO;
 
+import com.example.events.OutboxEventSaved;
 import com.example.events.PrimaryCurrencyChangedListener;
 import com.example.events.PrimaryCurrencyChangedEvent;
 import com.example.models.OutboxEvent;
@@ -11,6 +12,7 @@ import com.example.models.SupportedCurrency;
 import com.example.models.User;
 import com.example.repository.OutboxEventRepository;
 import com.example.repository.UserRepository;
+import com.fasterxml.jackson.databind.node.TextNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -24,6 +26,7 @@ public class SettingsService {
     @Autowired private UserRepository userRepository;
     @Autowired private RabbitTemplate rabbitTemplate;
     @Autowired private OutboxEventRepository outboxEventRepository;
+    @Autowired private ApplicationEventPublisher eventPublisher;
     @Autowired private PrimaryCurrencyChangedListener currencyRecalculationHandler;
 
 
@@ -50,14 +53,17 @@ public class SettingsService {
 
         user.setPrimaryCurrency(newCurrency);
         userRepository.save(user);
+        // Takes the row lock before touching any transaction, in the same order as the event listener
+        userRepository.flush();
         
         PrimaryCurrencyChangedEvent event = new PrimaryCurrencyChangedEvent(user.getUserId(), username, newCurrency);
         currencyRecalculationHandler.recalculate(event);
         
-        String jsonPayload = String.format("{\"userId\": %d, \"username\": \"%s\", \"newCurrency\": \"%s\"}", 
-                user.getUserId(), username, newCurrency);
+        String jsonPayload = String.format("{\"userId\": %d, \"username\": %s, \"newCurrency\": \"%s\"}", 
+                user.getUserId(), TextNode.valueOf(username), newCurrency);
 		OutboxEvent outboxEvent = new OutboxEvent("PRIMARY_CURRENCY_CHANGED", jsonPayload);
 		outboxEventRepository.save(outboxEvent);
+		eventPublisher.publishEvent(new OutboxEventSaved());
 		
 		return new UserSettingsDTO(newCurrency);
 
