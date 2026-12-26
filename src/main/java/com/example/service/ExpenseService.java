@@ -89,7 +89,7 @@ public class ExpenseService {
 	public PagedResponse<ExpenseResponseDTO> getFilteredExpenses(String username, LocalDate startDate,
 			LocalDate endDate, Long categoryId, PaymentMethod method, int page, int size) {
 
-		Pageable pageable = PageRequest.of(page, size, Sort.by("date").descending());
+		Pageable pageable = PageRequest.of(page, size, Sort.by("date", "id").descending());
 
 		Specification<Expense> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
@@ -138,7 +138,7 @@ public class ExpenseService {
 		User user = userRepository.findByUsername(username)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-		Pageable pageable = PageRequest.of(page, size, Sort.by("date").descending());
+		Pageable pageable = PageRequest.of(page, size, Sort.by("date", "id").descending());
 
 		Page<Expense> expensesPage = expenseRepository.findByUserUserId(user.getUserId(), pageable);
 
