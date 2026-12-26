@@ -88,7 +88,7 @@ public class IncomeService {
 	public PagedResponse<IncomeResponseDTO> getFilteredIncomes(String username, LocalDate startDate, LocalDate endDate,
 			Long categoryId, PaymentMethod method, int page, int size) {
 
-		Pageable pageable = PageRequest.of(page, size, Sort.by("date").descending());
+		Pageable pageable = PageRequest.of(page, size, Sort.by("date", "incomeId").descending());
 
 		Specification<Income> spec = (root, query, cb) -> {
 			List<Predicate> predicates = new ArrayList<>();
@@ -180,7 +180,7 @@ public class IncomeService {
 		User user = userRepository.findByUsername(username)
 				.orElseThrow(() -> new ResourceNotFoundException("User not found"));
 
-		Pageable pageable = PageRequest.of(page, size, Sort.by("date").descending());
+		Pageable pageable = PageRequest.of(page, size, Sort.by("date", "incomeId").descending());
 
 		Page<Income> incomesPage = incomeRepository.findByUserUserId(user.getUserId(), pageable);
 
