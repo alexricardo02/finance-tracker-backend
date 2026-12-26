@@ -5,10 +5,10 @@ import com.example.models.User;
 import com.example.repository.CategoryRepository;
 import com.example.repository.UserRepository;
 import com.example.security.JwtUtil;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.web.client.TestRestTemplate;
+import org.springframework.boot.resttestclient.TestRestTemplate;
 import org.springframework.http.HttpEntity;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
@@ -142,7 +142,7 @@ abstract class AbstractApiIntegrationTest extends AbstractIntegrationTest {
         assertThat(response.getStatusCode().value()).as(response.getBody()).isEqualTo(expectedStatus);
         JsonNode body = json(response);
         assertThat(body.get("httpCode").asInt()).isEqualTo(expectedStatus);
-        assertThat(body.get("message").asText()).isNotBlank();
+        assertThat(body.get("message").asString()).isNotBlank();
         assertThat(body.hasNonNull("timeStamp")).isTrue();
         assertThat(response.getBody()).doesNotContain("Exception", "org.springframework", "java.", "SQL", "\"trace\"");
     }

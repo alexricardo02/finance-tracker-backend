@@ -1,7 +1,7 @@
 package com.example.integration;
 
 import com.example.service.ExchangeRateService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.github.resilience4j.retry.Retry;
 import io.github.resilience4j.retry.RetryRegistry;
@@ -38,7 +38,7 @@ class ExchangeRateClientIT extends AbstractApiIntegrationTest {
 
     private void assertFallback(ResponseEntity<String> response) {
         assertThat(response.getStatusCode().value()).isEqualTo(200);
-        assertThat(json(response).get("casa").asText()).isEqualTo("fallback");
+        assertThat(json(response).get("casa").asString()).isEqualTo("fallback");
     }
 
     private List<Double> storedPrimaryAmounts(ApiUser user) {
@@ -53,7 +53,7 @@ class ExchangeRateClientIT extends AbstractApiIntegrationTest {
 
         assertThat(body.get("venta").asDouble()).isEqualTo(1050.5);
         assertThat(body.get("compra").asDouble()).isEqualTo(1040.5);
-        assertThat(body.get("casa").asText()).isEqualTo("oficial");
+        assertThat(body.get("casa").asString()).isEqualTo("oficial");
     }
 
     // This is what DolarAPI really sends. The application does not know "moneda" and "nombre".

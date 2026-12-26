@@ -219,7 +219,7 @@ class CacheBehaviourIT extends AbstractApiIntegrationTest {
 
         assertThat(redisTemplate.opsForValue().get("usd_ars_oficial::rate"))
                 .contains("ExchangeRateResponseDTO", "1000.0");
-        assertThat(json(call(HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null)).get("casa").asText()).isEqualTo("oficial");
+        assertThat(json(call(HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null)).get("casa").asString()).isEqualTo("oficial");
     }
 
     // The literals are what the application writes with Spring Boot 3.5. During a deploy or a rollback one
@@ -266,6 +266,22 @@ class CacheBehaviourIT extends AbstractApiIntegrationTest {
         redisTemplate.opsForValue().set(key, stored.replace("1000.0", "1234.5"));
 
         assertThat(json(call(HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null)).get("venta").asDouble()).isEqualTo(1234.5);
+    }
+
+    // With Redis refusing writes for a moment, only a write that is waited for can be there when the call returns.
+    // One still on its way could land after an eviction and bring an outdated total back.
+    @Test
+    void totalMonth_entryIsStoredBeforeTheCallReturns() {
+        ApiUser user = newUser();
+        createIncome(user, 100, "x");
+        try (var connection = redisTemplate.getConnectionFactory().getConnection()) {
+            connection.execute("CLIENT", "PAUSE".getBytes(StandardCharsets.UTF_8), "700".getBytes(StandardCharsets.UTF_8),
+                    "WRITE".getBytes(StandardCharsets.UTF_8));
+        }
+
+        incomeService.getTotalIncomeAmountByMonth("JULY", user.username());
+
+        assertThat(redisTemplate.hasKey(monthKey(user))).isTrue();
     }
 
     @ParameterizedTest

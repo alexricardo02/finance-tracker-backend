@@ -21,6 +21,6 @@ class ApiDocumentationIT extends AbstractApiIntegrationTest {
     @Test
     void openApiDocs_declareBearerAuth() {
         assertThat(json(call(HttpMethod.GET, "/v3/api-docs", null, null))
-                .at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
+                .at("/components/securitySchemes/bearerAuth/scheme").asString()).isEqualTo("bearer");
     }
 }

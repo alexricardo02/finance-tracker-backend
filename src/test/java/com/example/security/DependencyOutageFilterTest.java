@@ -1,8 +1,7 @@
 package com.example.security;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import io.lettuce.core.RedisConnectionException;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
@@ -16,7 +15,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class DependencyOutageFilterTest {
 
-    private final ObjectMapper objectMapper = new ObjectMapper().registerModule(new JavaTimeModule());
+    private final ObjectMapper objectMapper = new ObjectMapper();
     private final DependencyOutageFilter filter = new DependencyOutageFilter(objectMapper);
     private final MockHttpServletResponse response = new MockHttpServletResponse();
 
@@ -39,7 +38,7 @@ class DependencyOutageFilterTest {
         assertThat(response.getHeader(HttpHeaders.RETRY_AFTER)).isEqualTo("30");
         assertThat(body.get("httpCode").asInt()).isEqualTo(503);
         assertThat(body.hasNonNull("timeStamp")).isTrue();
-        assertThat(body.get("message").asText()).isNotBlank().doesNotContainIgnoringCase("redis");
+        assertThat(body.get("message").asString()).isNotBlank().doesNotContainIgnoringCase("redis");
         // Without the CORS header a browser would hide the 503 from the frontend.
         assertThat(response.getHeader(HttpHeaders.ACCESS_CONTROL_ALLOW_ORIGIN)).isEqualTo("http://localhost:3000");
     }

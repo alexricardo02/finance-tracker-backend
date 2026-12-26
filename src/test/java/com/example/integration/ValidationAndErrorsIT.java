@@ -1,6 +1,6 @@
 package com.example.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -40,7 +40,7 @@ class ValidationAndErrorsIT extends AbstractApiIntegrationTest {
         assertThat(page.get("totalElements").asInt()).isEqualTo(5);
         assertThat(page.get("totalPages").asInt()).isEqualTo(3);
         assertThat(page.get("last").asBoolean()).isFalse();
-        assertThat(page.get("content").findValuesAsText("date")).containsExactly("2026-07-03", "2026-07-02");
+        assertThat(page.get("content").findValuesAsString("date")).containsExactly("2026-07-03", "2026-07-02");
     }
 
     @Test
@@ -72,7 +72,7 @@ class ValidationAndErrorsIT extends AbstractApiIntegrationTest {
 
         JsonNode content = json(call(HttpMethod.GET, "/api/expenses?startDate=2026-07-01&endDate=2026-07-31", user, null)).get("content");
 
-        assertThat(content.findValuesAsText("description")).containsExactly("end", "start");
+        assertThat(content.findValuesAsString("description")).containsExactly("end", "start");
     }
 
     @Test
@@ -84,9 +84,9 @@ class ValidationAndErrorsIT extends AbstractApiIntegrationTest {
         createIncome(user, 2, "other");
 
         assertThat(json(call(HttpMethod.GET, "/api/incomes?categoryId=" + mine, user, null)).get("content")
-                .findValuesAsText("description")).containsExactly("match");
+                .findValuesAsString("description")).containsExactly("match");
         assertThat(json(call(HttpMethod.GET, "/api/incomes?paymentMethod=DEBIT_CARD", user, null)).get("content")
-                .findValuesAsText("description")).containsExactly("match");
+                .findValuesAsString("description")).containsExactly("match");
     }
 
     @ParameterizedTest
@@ -376,6 +376,6 @@ class ValidationAndErrorsIT extends AbstractApiIntegrationTest {
 
     private void assertMessage(ResponseEntity<String> response, int status, String message) {
         assertErrorShape(response, status);
-        assertThat(json(response).get("message").asText()).isEqualTo(message);
+        assertThat(json(response).get("message").asString()).isEqualTo(message);
     }
 }

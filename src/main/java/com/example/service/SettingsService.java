@@ -12,7 +12,7 @@ import com.example.models.SupportedCurrency;
 import com.example.models.User;
 import com.example.repository.OutboxEventRepository;
 import com.example.repository.UserRepository;
-import com.fasterxml.jackson.databind.node.TextNode;
+import tools.jackson.databind.node.StringNode;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -60,7 +60,7 @@ public class SettingsService {
         currencyRecalculationHandler.recalculate(event);
         
         String jsonPayload = String.format("{\"userId\": %d, \"username\": %s, \"newCurrency\": \"%s\"}", 
-                user.getUserId(), TextNode.valueOf(username), newCurrency);
+                user.getUserId(), StringNode.valueOf(username), newCurrency);
 		OutboxEvent outboxEvent = new OutboxEvent("PRIMARY_CURRENCY_CHANGED", jsonPayload);
 		outboxEventRepository.save(outboxEvent);
 		eventPublisher.publishEvent(new OutboxEventSaved());

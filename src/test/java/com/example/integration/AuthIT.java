@@ -59,7 +59,7 @@ class AuthIT extends AbstractApiIntegrationTest {
                 Map.of("username", username, "password", PASSWORD, "email", username + "@test.com"));
 
         assertThat(response.getStatusCode().value()).isEqualTo(201);
-        assertThat(json(response).get("username").asText()).isEqualTo(username);
+        assertThat(json(response).get("username").asString()).isEqualTo(username);
         assertThat(response.getBody()).doesNotContainIgnoringCase("password").doesNotContain("$2a$");
     }
 
@@ -70,7 +70,7 @@ class AuthIT extends AbstractApiIntegrationTest {
                 Map.of("username", existing.username(), "password", PASSWORD, "email", "other" + System.nanoTime() + "@test.com"));
 
         assertErrorShape(response, 409);
-        assertThat(json(response).get("message").asText()).isEqualTo("Username already taken");
+        assertThat(json(response).get("message").asString()).isEqualTo("Username already taken");
     }
 
     @Test
@@ -80,7 +80,7 @@ class AuthIT extends AbstractApiIntegrationTest {
                 Map.of("username", "other" + System.nanoTime(), "password", PASSWORD, "email", existing.email()));
 
         assertErrorShape(response, 409);
-        assertThat(json(response).get("message").asText()).isEqualTo("Email already registered");
+        assertThat(json(response).get("message").asString()).isEqualTo("Email already registered");
     }
 
     @Test
@@ -101,7 +101,7 @@ class AuthIT extends AbstractApiIntegrationTest {
         assertErrorShape(wrongPassword, 401);
         assertErrorShape(unknownUser, 401);
         assertThat(json(wrongPassword).get("message")).isEqualTo(json(unknownUser).get("message"));
-        assertThat(json(unknownUser).get("message").asText()).isEqualTo("Invalid username or password");
+        assertThat(json(unknownUser).get("message").asString()).isEqualTo("Invalid username or password");
     }
 
     @Test

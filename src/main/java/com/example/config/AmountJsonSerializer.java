@@ -1,20 +1,19 @@
 package com.example.config;
 
 import com.example.service.Money;
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
-import org.springframework.boot.jackson.JsonComponent;
+import org.springframework.boot.jackson.JacksonComponent;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.SerializationContext;
+import tools.jackson.databind.ValueSerializer;
 
-import java.io.IOException;
 import java.math.BigDecimal;
 
 // numeric(24,4) columns come back as 100.0000. Clients keep receiving the JSON number 100.0.
-@JsonComponent
-public class AmountJsonSerializer extends JsonSerializer<BigDecimal> {
+@JacksonComponent
+public class AmountJsonSerializer extends ValueSerializer<BigDecimal> {
 
     @Override
-    public void serialize(BigDecimal value, JsonGenerator generator, SerializerProvider serializers) throws IOException {
+    public void serialize(BigDecimal value, JsonGenerator generator, SerializationContext context) {
         generator.writeNumber(Money.withoutPadding(value));
     }
 }

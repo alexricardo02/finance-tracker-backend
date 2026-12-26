@@ -1,6 +1,6 @@
 package com.example.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import io.github.bucket4j.BucketConfiguration;
 import io.github.bucket4j.distributed.proxy.ProxyManager;
 import org.junit.jupiter.api.Test;
@@ -62,7 +62,7 @@ class DependencyOutageIT extends AbstractApiIntegrationTest {
     private void assertUnavailable(ResponseEntity<String> response) {
         assertErrorShape(response, 503);
         assertThat(response.getHeaders().getFirst(HttpHeaders.RETRY_AFTER)).isEqualTo("30");
-        assertThat(json(response).get("message").asText()).isEqualTo("Service temporarily unavailable");
+        assertThat(json(response).get("message").asString()).isEqualTo("Service temporarily unavailable");
         assertThat(response.getBody()).doesNotContainIgnoringCase("redis").doesNotContainIgnoringCase("postgres")
                 .doesNotContainIgnoringCase("hikari").doesNotContainIgnoringCase("lettuce");
     }
