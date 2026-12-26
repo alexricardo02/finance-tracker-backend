@@ -11,10 +11,15 @@ import java.util.List;
 
 @Repository
 public interface CategoryRepository extends JpaRepository<Category, Integer> {
-	List<Category> findByUserUserIdOrUserIsNull(Integer userId);
+    // fk() reads the user_id column itself. Going through the user would join only the active ones, which hides
+    // the global categories and makes those of a deactivated user look global.
+    @Query("SELECT c FROM Category c WHERE fk(c.user) = :userId OR fk(c.user) IS NULL")
+    List<Category> findByUserUserIdOrUserIsNull(@Param("userId") Integer userId);
+
+    @Query("SELECT c FROM Category c WHERE fk(c.user) IS NULL")
     List<Category> findByUserIsNull();
     
     @Modifying
-    @Query("DELETE FROM Category c WHERE c.user.userId = :userId")
+    @Query("DELETE FROM Category c WHERE fk(c.user) = :userId")
     void deleteByUserUserId(@Param("userId") Integer userId);
 }

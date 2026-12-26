@@ -56,6 +56,16 @@ class ExchangeRateClientIT extends AbstractApiIntegrationTest {
         assertThat(body.get("casa").asText()).isEqualTo("oficial");
     }
 
+    // This is what DolarAPI really sends. The application does not know "moneda" and "nombre".
+    @Test
+    void usdArs_unknownFieldsFromUpstream_areIgnored() {
+        FX_API.stubFor(get(urlPathEqualTo(DOLAR_PATH)).willReturn(okJson("{\"moneda\":\"USD\",\"casa\":\"oficial\","
+                + "\"nombre\":\"Oficial\",\"compra\":990,\"venta\":1000,\"fechaActualizacion\":\"2026-07-01T00:00:00.000Z\"}")));
+
+        assertThat(usdArs().getBody()).isEqualTo("{\"compra\":990.0,\"venta\":1000.0,\"casa\":\"oficial\","
+                + "\"fechaActualizacion\":\"2026-07-01T00:00:00.000Z\"}");
+    }
+
     @Test
     void usdArs_upstream500_returnsFallback() {
         FX_API.stubFor(get(urlPathEqualTo(DOLAR_PATH)).willReturn(serverError()));

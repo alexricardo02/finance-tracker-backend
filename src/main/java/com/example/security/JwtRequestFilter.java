@@ -71,7 +71,7 @@ public class JwtRequestFilter extends OncePerRequestFilter {
                         .orElse(false);
             	
                 if (!isActive) {
-                    // If the user does not exist (or is_active=false because of @Where), block the request
+                    // If the user does not exist (or is_active=false because of @SQLRestriction), block the request
                       response.sendError(HttpServletResponse.SC_UNAUTHORIZED, "Invalid token or deactivated account");
                     return;
                 }

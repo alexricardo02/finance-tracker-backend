@@ -15,7 +15,7 @@ import java.time.Instant;
 		@Index(name = "idx_income_category", columnList = "category_id"),
 		@Index(name = "idx_income_date", columnList = "date") })
 @EntityListeners(AuditingEntityListener.class)
-@org.hibernate.annotations.Where(clause = "deleted_at IS NULL")
+@org.hibernate.annotations.SQLRestriction("deleted_at IS NULL")
 public class Income {
 
 	@Id

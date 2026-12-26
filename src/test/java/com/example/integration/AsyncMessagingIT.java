@@ -2,13 +2,16 @@ package com.example.integration;
 
 import com.example.config.OutboxRelayJob;
 import com.example.config.RabbitMQConfig;
+import com.example.events.PrimaryCurrencyChangedListener;
 import com.example.models.OutboxEvent;
 import com.example.repository.OutboxEventRepository;
+import org.aopalliance.intercept.MethodInterceptor;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.amqp.core.Message;
 import org.springframework.amqp.core.MessageProperties;
 import org.springframework.amqp.rabbit.core.RabbitTemplate;
+import org.springframework.aop.framework.Advised;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +26,7 @@ import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
@@ -35,6 +39,7 @@ class AsyncMessagingIT extends AbstractApiIntegrationTest {
 
     @Autowired private OutboxEventRepository outboxEventRepository;
     @Autowired private RabbitTemplate rabbitTemplate;
+    @Autowired private PrimaryCurrencyChangedListener currencyListener;
 
     private ResponseEntity<String> forgotPassword(String email) {
         return call(HttpMethod.POST, "/api/users/forgot-password", null, Map.of("email", email));
@@ -176,6 +181,30 @@ class AsyncMessagingIT extends AbstractApiIntegrationTest {
             assertThat(dead).isNotNull();
             assertThat(new String(dead.getBody(), StandardCharsets.UTF_8)).contains(marker);
         });
+    }
+
+    @Test
+    void failingListener_isTriedThreeTimesBeforeTheDeadLetterQueue() {
+        String username = "failing-" + UUID.randomUUID();
+        AtomicInteger attempts = new AtomicInteger();
+        MethodInterceptor failure = invocation -> {
+            attempts.incrementAndGet();
+            throw new IllegalStateException("listener down");
+        };
+        ((Advised) currencyListener).addAdvice(0, failure);
+        try {
+            rabbitTemplate.convertAndSend(RabbitMQConfig.EXCHANGE, RabbitMQConfig.CURRENCY_ROUTING_KEY,
+                    "{\"userId\": 1, \"username\": \"" + username + "\", \"newCurrency\": \"EUR\"}");
+
+            await().atMost(Duration.ofSeconds(20)).untilAsserted(() -> {
+                Message dead = rabbitTemplate.receive(RabbitMQConfig.DLQ);
+                assertThat(dead).isNotNull();
+                assertThat(new String(dead.getBody(), StandardCharsets.UTF_8)).contains(username);
+            });
+        } finally {
+            ((Advised) currencyListener).removeAdvice(failure);
+        }
+        assertThat(attempts).hasValue(3);
     }
 
     @Test

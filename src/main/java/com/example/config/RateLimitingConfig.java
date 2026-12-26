@@ -7,7 +7,7 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 import io.github.bucket4j.distributed.proxy.ProxyManager;
-import io.github.bucket4j.redis.lettuce.cas.LettuceBasedProxyManager;
+import io.github.bucket4j.redis.lettuce.Bucket4jLettuce;
 import io.lettuce.core.ClientOptions;
 import io.lettuce.core.RedisClient;
 import io.lettuce.core.SocketOptions;
@@ -57,8 +57,8 @@ public class RateLimitingConfig {
     
     @Bean
     public ProxyManager<byte[]> proxyManager(RedisClient redisClient) {
-        return LettuceBasedProxyManager.builderFor(redisClient)
-                .withExpirationStrategy(
+        return Bucket4jLettuce.casBasedBuilder(redisClient)
+                .expirationAfterWrite(
                     ExpirationAfterWriteStrategy.basedOnTimeForRefillingBucketUpToMax(Duration.ofSeconds(10)))
                 .build();
     }

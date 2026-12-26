@@ -210,6 +210,32 @@ class PostgresSchemaIT extends AbstractIntegrationTest {
                 .contains("Mine", "Salary", "Food");
     }
 
+    // Users are only marked as inactive, so their id stays in the table. Joining the active ones in these
+    // queries would make a category without an active owner look like a global one.
+    @Test
+    void category_ofADeactivatedUser_isNotGlobal() {
+        User gone = user();
+        categories.saveAndFlush(new com.example.models.Category("Private", "income", gone));
+        jdbc.update("UPDATE users SET is_active = false WHERE user_id = ?", gone.getUserId());
+
+        assertThat(categories.findByUserIsNull())
+                .extracting(com.example.models.Category::getName).contains("Salary").doesNotContain("Private");
+        assertThat(categories.findByUserUserIdOrUserIsNull(user().getUserId()))
+                .extracting(com.example.models.Category::getName).contains("Salary").doesNotContain("Private");
+    }
+
+    @Test
+    void deleteCategoriesByUser_deactivatedUser_removesOnlyTheirs() {
+        User gone = user();
+        categories.saveAndFlush(new com.example.models.Category("Private", "income", gone));
+        jdbc.update("UPDATE users SET is_active = false WHERE user_id = ?", gone.getUserId());
+
+        categories.deleteByUserUserId(gone.getUserId());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM categories WHERE user_id = ?", Integer.class, gone.getUserId())).isZero();
+        assertThat(categories.findByUserIsNull()).isNotEmpty();
+    }
+
     private RefreshToken refreshToken(User user) {
         RefreshToken token = new RefreshToken();
         token.setUser(user);
