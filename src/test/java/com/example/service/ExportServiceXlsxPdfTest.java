@@ -11,15 +11,22 @@ import com.example.repository.UserRepository;
 import org.apache.pdfbox.pdmodel.PDDocument;
 import org.apache.pdfbox.text.PDFTextStripper;
 import org.apache.poi.ss.usermodel.Cell;
+import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
+import org.apache.poi.util.DefaultTempFileCreationStrategy;
+import org.apache.poi.util.TempFile;
+import org.apache.poi.util.TempFileCreationStrategy;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
@@ -29,13 +36,18 @@ import org.springframework.data.jpa.domain.Specification;
 
 import java.math.BigDecimal;
 import java.io.ByteArrayInputStream;
+import java.io.File;
+import java.io.IOException;
 import java.time.LocalDate;
+import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.junit.jupiter.params.provider.Arguments.arguments;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
@@ -157,6 +169,151 @@ class ExportServiceXlsxPdfTest {
             Sheet sheet = workbook.getSheet("Transactions");
             // header (row 0) + 2 data rows
             assertThat(sheet.getLastRowNum()).isEqualTo(2);
+        }
+    }
+
+    @Test
+    void export_xlsx_allColumns_keepValuesTypesAndHeaderStyle() throws Exception {
+        Income income = buildIncome();
+        income.setAmount(new BigDecimal("1200.1234"));
+        income.setCurrency("EUR");
+        Expense bare = buildExpense();
+        bare.setCategory(null);
+        bare.setPaymentMethod(null);
+        bare.setAmountPrimaryCurrency(null);
+        when(incomeRepository.findAll(any(Specification.class))).thenReturn(List.of(income));
+        when(expenseRepository.findAll(any(Specification.class))).thenReturn(List.of(bare));
+
+        byte[] result = exportService.export("john", "xlsx", null, null, null, null, "ALL");
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            assertThat(workbook.getNumberOfSheets()).isEqualTo(1);
+            Sheet sheet = workbook.getSheet("Transactions");
+            assertThat(cells(sheet.getRow(0))).containsExactly("Date", "Type", "Category", "Description",
+                    "Payment Method", "Amount", "Currency", "Amount (Primary)", "Primary Currency");
+            assertThat(cells(sheet.getRow(1))).containsExactly("2026-07-12", "EXPENSE", "Uncategorized", "Groceries",
+                    "", 45.5, "USD", 0.0, "USD");
+            assertThat(cells(sheet.getRow(2))).containsExactly("2026-07-10", "INCOME", "Salary", "July paycheck",
+                    "BANK_TRANSFER", 1200.1234, "EUR", 1200.0, "USD");
+            sheet.getRow(0).forEach(cell -> assertThat(isBold(workbook, cell)).isTrue());
+            sheet.getRow(1).forEach(cell -> assertThat(isBold(workbook, cell)).isFalse());
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"  spaces around  ", "two\nlines", "tab\there", "Pizza \uD83C\uDF55 night",
+            "<b>\"R&D\"</b>", "=1+1", "ma\u00F1ana 5 \u20AC"})
+    void export_xlsx_unusualText_isKeptAsTyped(String text) throws Exception {
+        Expense expense = buildExpense();
+        expense.setExpenseDescription(text);
+        when(expenseRepository.findAll(any(Specification.class))).thenReturn(List.of(expense));
+
+        byte[] result = exportService.export("john", "xlsx", null, null, null, null, "EXPENSE");
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            assertThat(cells(workbook.getSheet("Transactions").getRow(1)).get(3)).isEqualTo(text);
+        }
+    }
+
+    @Test
+    void export_xlsx_moreRowsThanTheWindow_keepsAllOfThemInOrder() throws Exception {
+        when(expenseRepository.findAll(any(Specification.class))).thenReturn(numberedExpenses(1000));
+
+        byte[] result = exportService.export("john", "xlsx", null, null, null, null, "EXPENSE");
+
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(result))) {
+            Sheet sheet = workbook.getSheet("Transactions");
+            assertThat(sheet.getLastRowNum()).isEqualTo(1000);
+            assertThat(IntStream.rangeClosed(1, 1000).mapToObj(i -> cells(sheet.getRow(i)).get(3)))
+                    .containsExactlyElementsOf(IntStream.range(0, 1000).mapToObj(i -> "expense " + i).toList());
+        }
+    }
+
+    @Test
+    void export_xlsx_columnWidths_doNotDependOnTheContent() throws Exception {
+        Expense wide = buildExpense();
+        wide.setExpenseDescription("x".repeat(255));
+        when(expenseRepository.findAll(any(Specification.class))).thenReturn(List.of(buildExpense()), List.of(wide));
+
+        List<Integer> narrowWidths = columnWidths(exportService.export("john", "xlsx", null, null, null, null, "EXPENSE"));
+        List<Integer> wideWidths = columnWidths(exportService.export("john", "xlsx", null, null, null, null, "EXPENSE"));
+
+        assertThat(wideWidths).isEqualTo(narrowWidths);
+        // Eight characters is the default, which would cut off a date.
+        assertThat(narrowWidths).hasSize(9).allMatch(width -> width >= 10 * 256);
+    }
+
+    @Test
+    void export_xlsx_finished_deletesItsTemporaryFiles(@TempDir File directory) throws Exception {
+        List<File> created = recordTemporaryFiles(directory);
+        when(expenseRepository.findAll(any(Specification.class))).thenReturn(numberedExpenses(1000));
+
+        exportService.export("john", "xlsx", null, null, null, null, "EXPENSE");
+
+        assertThat(created).isNotEmpty();
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    @Test
+    void export_xlsx_failsHalfway_deletesItsTemporaryFiles(@TempDir File directory) throws Exception {
+        List<File> created = recordTemporaryFiles(directory);
+        List<Expense> expenses = numberedExpenses(1000);
+        expenses.get(900).setExpenseAmount(null);
+        when(expenseRepository.findAll(any(Specification.class))).thenReturn(expenses);
+
+        assertThatThrownBy(() -> exportService.export("john", "xlsx", null, null, null, null, "EXPENSE"))
+                .isInstanceOf(NullPointerException.class);
+
+        assertThat(created).isNotEmpty();
+        assertThat(directory).isEmptyDirectory();
+    }
+
+    @AfterEach
+    void restoreTemporaryFiles() {
+        TempFile.setTempFileCreationStrategy(new DefaultTempFileCreationStrategy());
+    }
+
+    private static List<File> recordTemporaryFiles(File directory) {
+        List<File> created = new ArrayList<>();
+        TempFile.setTempFileCreationStrategy(new TempFileCreationStrategy() {
+            @Override
+            public File createTempFile(String prefix, String suffix) throws IOException {
+                File file = File.createTempFile(prefix, suffix, directory);
+                created.add(file);
+                return file;
+            }
+
+            @Override
+            public File createTempDirectory(String prefix) {
+                throw new UnsupportedOperationException();
+            }
+        });
+        return created;
+    }
+
+    private List<Expense> numberedExpenses(int count) {
+        return IntStream.range(0, count).mapToObj(i -> {
+            Expense expense = buildExpense();
+            expense.setExpenseDescription("expense " + i);
+            return expense;
+        }).toList();
+    }
+
+    private static List<Object> cells(Row row) {
+        List<Object> values = new ArrayList<>();
+        row.forEach(cell -> values.add(cell.getCellType() == CellType.NUMERIC
+                ? (Object) cell.getNumericCellValue() : cell.getStringCellValue()));
+        return values;
+    }
+
+    private static boolean isBold(XSSFWorkbook workbook, Cell cell) {
+        return workbook.getFontAt(cell.getCellStyle().getFontIndex()).getBold();
+    }
+
+    private static List<Integer> columnWidths(byte[] xlsx) throws IOException {
+        try (XSSFWorkbook workbook = new XSSFWorkbook(new ByteArrayInputStream(xlsx))) {
+            Sheet sheet = workbook.getSheet("Transactions");
+            return IntStream.range(0, sheet.getRow(0).getLastCellNum()).mapToObj(sheet::getColumnWidth).toList();
         }
     }
 

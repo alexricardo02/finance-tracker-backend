@@ -1,6 +1,7 @@
 package com.example.service;
 
 import com.example.exceptions.ResourceNotFoundException;
+import com.example.exceptions.ServiceBusyException;
 import com.example.dataTransferObjects.TransactionExportRow;
 import com.example.models.Expense;
 import com.example.models.Income;
@@ -11,12 +12,13 @@ import com.example.repository.IncomeRepository;
 import com.example.repository.UserRepository;
 import jakarta.persistence.criteria.Predicate;
 import org.apache.poi.ss.usermodel.*;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.apache.poi.xssf.streaming.SXSSFWorkbook;
 import org.apache.pdfbox.pdmodel.*;
 import org.apache.pdfbox.pdmodel.common.PDRectangle;
 import org.apache.pdfbox.pdmodel.font.PDType1Font;
 import org.apache.pdfbox.pdmodel.font.Standard14Fonts;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
@@ -24,26 +26,57 @@ import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.text.Normalizer;
+import java.time.Duration;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
+import java.util.concurrent.Semaphore;
+import java.util.concurrent.TimeUnit;
 
 @Service
 public class ExportService {
+
+    // Rows kept in memory while a workbook is written. Older ones go to a temporary file.
+    private static final int XLSX_ROW_WINDOW = 100;
+
+    // In characters. Measuring the content instead would need all rows in memory.
+    private static final int[] XLSX_COLUMN_WIDTHS = {12, 10, 22, 45, 16, 14, 10, 18, 18};
 
     @Autowired private IncomeRepository incomeRepository;
     @Autowired private ExpenseRepository expenseRepository;
     @Autowired private UserRepository userRepository;
 
+    @Value("${app.export.max-wait:20s}")
+    private Duration maxWait = Duration.ofSeconds(20);
+
+    // An export holds all its transactions in memory, and several at once do not fit in the container.
+    private final Semaphore exportPermit = new Semaphore(1, true);
+
     public byte[] export(String username, String format, LocalDate startDate, LocalDate endDate,
                           Long categoryId, PaymentMethod paymentMethod, String kind) throws IOException {
-        List<TransactionExportRow> rows = buildRows(username, startDate, endDate, categoryId, paymentMethod, kind);
-        return switch (format.toLowerCase()) {
-            case "xlsx" -> toExcel(rows);
-            case "pdf" -> toPdf(rows);
-            default -> toCsv(rows);
-        };
+        waitForPermit();
+        try {
+            List<TransactionExportRow> rows = buildRows(username, startDate, endDate, categoryId, paymentMethod, kind);
+            return switch (format.toLowerCase()) {
+                case "xlsx" -> toExcel(rows);
+                case "pdf" -> toPdf(rows);
+                default -> toCsv(rows);
+            };
+        } finally {
+            exportPermit.release();
+        }
+    }
+
+    private void waitForPermit() {
+        try {
+            if (!exportPermit.tryAcquire(maxWait.toMillis(), TimeUnit.MILLISECONDS)) {
+                throw new ServiceBusyException("Another export was still running after " + maxWait.toMillis() + " ms");
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new ServiceBusyException("Interrupted while waiting for another export");
+        }
     }
 
     private List<TransactionExportRow> buildRows(String username, LocalDate startDate, LocalDate endDate,
@@ -122,8 +155,12 @@ public class ExportService {
     }
 
     private byte[] toExcel(List<TransactionExportRow> rows) throws IOException {
-        try (Workbook workbook = new XSSFWorkbook(); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
+        // Closing the workbook also deletes its temporary files.
+        try (Workbook workbook = new SXSSFWorkbook(XLSX_ROW_WINDOW); ByteArrayOutputStream out = new ByteArrayOutputStream()) {
             Sheet sheet = workbook.createSheet("Transactions");
+            for (int i = 0; i < XLSX_COLUMN_WIDTHS.length; i++) {
+                sheet.setColumnWidth(i, XLSX_COLUMN_WIDTHS[i] * 256);
+            }
             String[] headers = {"Date", "Type", "Category", "Description", "Payment Method", "Amount", "Currency", "Amount (Primary)", "Primary Currency"};
 
             CellStyle headerStyle = workbook.createCellStyle();
@@ -151,8 +188,6 @@ public class ExportService {
                 row.createCell(7).setCellValue(r.getAmountPrimaryCurrency() != null ? r.getAmountPrimaryCurrency().doubleValue() : 0);
                 row.createCell(8).setCellValue(r.getPrimaryCurrency());
             }
-            for (int i = 0; i < headers.length; i++) sheet.autoSizeColumn(i);
-
             workbook.write(out);
             return out.toByteArray();
         }

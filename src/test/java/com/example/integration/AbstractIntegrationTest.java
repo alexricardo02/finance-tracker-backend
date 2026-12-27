@@ -171,6 +171,8 @@ public abstract class AbstractIntegrationTest {
         registry.add("spring.data.redis.timeout", () -> "3s");
         registry.add("spring.datasource.hikari.connection-timeout", () -> "3000");
 
+        registry.add("app.export.max-wait", () -> "1s");
+
         // RabbitMQ
         registry.add("spring.rabbitmq.host", RABBIT::getHost);
         registry.add("spring.rabbitmq.port", () -> String.valueOf(RABBIT.getAmqpPort()));

@@ -76,6 +76,9 @@ class GlobalExceptionHandlerWebTest {
         @GetMapping("/outage")
         void outage() { throw new CannotCreateTransactionException(SENSITIVE); }
 
+        @GetMapping("/busy")
+        void busy() { throw new ServiceBusyException(SENSITIVE); }
+
         @GetMapping("/checked")
         void checked() throws Exception { throw new java.io.IOException(SENSITIVE); }
 
@@ -155,6 +158,12 @@ class GlobalExceptionHandlerWebTest {
     @Test
     void dependencyOutage_returnsGeneric503WithRetryAfter() throws Exception {
         assertGeneric(expectError(mvc.perform(get("/outage")), 503, "Service temporarily unavailable")
+                .andExpect(header().string("Retry-After", "30")).andReturn());
+    }
+
+    @Test
+    void serviceBusy_returnsGeneric503WithRetryAfter() throws Exception {
+        assertGeneric(expectError(mvc.perform(get("/busy")), 503, "Service temporarily unavailable")
                 .andExpect(header().string("Retry-After", "30")).andReturn());
     }
 

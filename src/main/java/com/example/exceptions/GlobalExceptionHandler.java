@@ -112,6 +112,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
         return build(HttpStatus.CONFLICT, "The operation violates a data constraint (invalid or duplicate reference)");
     }
 
+    @ExceptionHandler(ServiceBusyException.class)
+    public ResponseEntity<ErrorResponse> handleServiceBusy(ServiceBusyException ex) {
+        log.warn("Request refused with 503: {}", ex.getMessage());
+        return DependencyOutage.response();
+    }
+
     @ExceptionHandler(RuntimeException.class)
     public ResponseEntity<ErrorResponse> handleRuntimeException(RuntimeException ex) {
         if (DependencyOutage.isCauseOf(ex)) {
