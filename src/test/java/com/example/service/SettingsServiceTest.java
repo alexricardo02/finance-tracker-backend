@@ -10,7 +10,7 @@ import com.example.models.OutboxEvent;
 import com.example.models.User;
 import com.example.repository.OutboxEventRepository;
 import com.example.repository.UserRepository;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;

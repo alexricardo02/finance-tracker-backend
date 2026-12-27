@@ -9,7 +9,7 @@ import com.example.service.ExpenseService;
 import com.example.service.ImportService;
 import com.example.service.IncomeService;
 import com.example.service.SettingsService;
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import jakarta.persistence.EntityManager;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -164,7 +164,7 @@ class CurrencyRecalculationIT extends AbstractApiIntegrationTest {
 
         assertStored(kind, 300, "edited", 150);
         JsonNode body = json(response);
-        assertThat(body.get("primaryCurrency").asText()).isEqualTo("EUR");
+        assertThat(body.get("primaryCurrency").asString()).isEqualTo("EUR");
         assertThat(body.get("amountPrimaryCurrency").asDouble()).isEqualTo(150.0);
     }
 

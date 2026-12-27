@@ -152,7 +152,7 @@ class TransactionRepositoryIT extends AbstractIntegrationTest {
         Income active = income(user, 1, 1.0, JUL_15, null);
         Income deleted = income(user, 2, 2.0, JUL_15, Instant.now());
         Expense deletedExpense = expense(user, 2, 2.0, JUL_15, Instant.now());
-        // The persistence context would otherwise serve these rows and bypass @Where.
+        // The persistence context would otherwise serve these rows and bypass @SQLRestriction.
         entityManager.clear();
 
         assertThat(incomes.findById(active.getIncomeId())).isPresent();

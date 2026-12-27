@@ -5,6 +5,7 @@ import com.example.service.IncomeService;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.serializer.JdkSerializationRedisSerializer;
 import org.springframework.http.HttpMethod;
@@ -218,7 +219,83 @@ class CacheBehaviourIT extends AbstractApiIntegrationTest {
 
         assertThat(redisTemplate.opsForValue().get("usd_ars_oficial::rate"))
                 .contains("ExchangeRateResponseDTO", "1000.0");
-        assertThat(json(call(HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null)).get("casa").asText()).isEqualTo("oficial");
+        assertThat(json(call(HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null)).get("casa").asString()).isEqualTo("oficial");
+    }
+
+    // The literals are what the application writes with Spring Boot 3.5. During a deploy or a rollback one
+    // version reads the entries of the other, so the format has to stay the same in both directions.
+    @Test
+    void cachedTotal_keepsItsStoredFormat() {
+        ApiUser user = newUser();
+        createIncome(user, 100, "x");
+        totalJuly(user);
+        assertThat(redisTemplate.opsForValue().get(monthKey(user))).isEqualTo("[\"java.math.BigDecimal\",100.0000]");
+
+        redisTemplate.opsForValue().set(monthKey(user), "[\"java.math.BigDecimal\",77.0]");
+
+        assertThat(totalJuly(user)).isEqualTo("77.0");
+    }
+
+    @Test
+    void cachedFxRate_keepsItsStoredFormat() {
+        String key = "fx_rate::EUR_USD_" + TX_DATE;
+        stubFrankfurter("EUR", "USD", TX_DATE, 1.25);
+        ApiUser user = newUser();
+        createEurIncome(user);
+        assertThat(redisTemplate.opsForValue().get(key)).isEqualTo("1.25");
+
+        redisTemplate.opsForValue().set(key, "2.5");
+
+        assertThat(json(createEurIncome(user)).get("amountPrimaryCurrency").asDouble()).isEqualTo(250.0);
+    }
+
+    private ResponseEntity<String> createEurIncome(ApiUser user) {
+        return call(HttpMethod.POST, "/api/incomes", user, incomeBody(100, "EUR", TX_DATE, "x"));
+    }
+
+    @Test
+    void cachedOficialRate_keepsItsStoredFormat() {
+        String key = "usd_ars_oficial::rate";
+        stubDolarOficial(1000.0);
+        ApiUser user = newUser();
+        call(HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null);
+        String stored = "{\"@class\":\"com.example.dataTransferObjects.ExchangeRateResponseDTO\",\"compra\":990.0,"
+                + "\"venta\":1000.0,\"casa\":\"oficial\",\"fechaActualizacion\":\"2026-07-01T00:00:00Z\"}";
+        assertThat(redisTemplate.opsForValue().get(key)).isEqualTo(stored);
+
+        redisTemplate.opsForValue().set(key, stored.replace("1000.0", "1234.5"));
+
+        assertThat(json(call(HttpMethod.GET, "/api/exchange-rate/usd-ars", user, null)).get("venta").asDouble()).isEqualTo(1234.5);
+    }
+
+    // With Redis refusing writes for a moment, only a write that is waited for can be there when the call returns.
+    // One still on its way could land after an eviction and bring an outdated total back.
+    @Test
+    void totalMonth_entryIsStoredBeforeTheCallReturns() {
+        ApiUser user = newUser();
+        createIncome(user, 100, "x");
+        try (var connection = redisTemplate.getConnectionFactory().getConnection()) {
+            connection.execute("CLIENT", "PAUSE".getBytes(StandardCharsets.UTF_8), "700".getBytes(StandardCharsets.UTF_8),
+                    "WRITE".getBytes(StandardCharsets.UTF_8));
+        }
+
+        incomeService.getTotalIncomeAmountByMonth("JULY", user.username());
+
+        assertThat(redisTemplate.hasKey(monthKey(user))).isTrue();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"", "not json", "[\"java.math.BigDecimal\",1", "{\"@class\":\"com.example.Removed\",\"a\":1}"})
+    void corruptEntry_isTreatedAsMissAndReplaced(String entry) {
+        ApiUser user = newUser();
+        createIncome(user, 100, "x");
+        redisTemplate.opsForValue().set(monthKey(user), entry);
+
+        ResponseEntity<String> response = call(HttpMethod.GET, "/api/incomes/total-month?month=JULY", user, null);
+
+        assertThat(response.getStatusCode().value()).isEqualTo(200);
+        assertThat(response.getBody()).isEqualTo("100.0");
+        assertThat(redisTemplate.opsForValue().get(monthKey(user))).isEqualTo("[\"java.math.BigDecimal\",100.0000]");
     }
 
     @Test

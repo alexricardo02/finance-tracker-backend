@@ -2,7 +2,6 @@ package com.example.security;
 
 import com.example.exceptions.DependencyOutage;
 import com.example.exceptions.ErrorResponse;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -12,8 +11,10 @@ import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.ObjectMapper;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 
 // GlobalExceptionHandler only sees what controllers throw. The token, rate limit and idempotency filters
 // also need Redis or the database, and they run before any controller.
@@ -48,6 +49,12 @@ public class DependencyOutageFilter extends OncePerRequestFilter {
         response.setStatus(unavailable.getStatusCode().value());
         response.setHeader(HttpHeaders.RETRY_AFTER, unavailable.getHeaders().getFirst(HttpHeaders.RETRY_AFTER));
         response.setContentType(MediaType.APPLICATION_JSON_VALUE);
-        response.getOutputStream().write(objectMapper.writeValueAsBytes(unavailable.getBody()));
+        byte[] body = objectMapper.writeValueAsBytes(unavailable.getBody());
+        try {
+            response.getOutputStream().write(body);
+        } catch (IllegalStateException writerInUse) {
+            // The failed filter had already asked for the writer, and a response offers only one of the two
+            response.getWriter().write(new String(body, StandardCharsets.UTF_8));
+        }
     }
 }

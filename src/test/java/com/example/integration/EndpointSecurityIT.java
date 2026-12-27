@@ -2,7 +2,6 @@ package com.example.integration;
 
 import com.example.models.Role;
 import org.assertj.core.api.SoftAssertions;
-import org.junit.jupiter.api.Disabled;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
@@ -171,19 +170,6 @@ class EndpointSecurityIT extends AbstractApiIntegrationTest {
     @Test
     void health_anonymous_hidesComponentDetails() {
         assertThat(json(call(HttpMethod.GET, "/actuator/health", null, null)).has("components")).isFalse();
-    }
-
-    @Disabled("BUG-13: springdoc 2.6.0 is incompatible with Spring 6.2, so /v3/api-docs throws NoSuchMethodError")
-    @Test
-    void openApiDocs_noToken_returns200() {
-        assertThat(call(HttpMethod.GET, "/v3/api-docs", null, null).getStatusCode().value()).isEqualTo(200);
-    }
-
-    @Disabled("BUG-13: springdoc 2.6.0 is incompatible with Spring 6.2, so /v3/api-docs throws NoSuchMethodError")
-    @Test
-    void openApiDocs_declareBearerAuth() {
-        assertThat(json(call(HttpMethod.GET, "/v3/api-docs", null, null))
-                .at("/components/securitySchemes/bearerAuth/scheme").asText()).isEqualTo("bearer");
     }
 
     @Test

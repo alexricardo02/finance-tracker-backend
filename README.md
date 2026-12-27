@@ -1,7 +1,7 @@
 # 📊 Finance Tracker — Backend API
 
 ![Java](https://img.shields.io/badge/Java_17-ED8B00?style=for-the-badge&logo=openjdk&logoColor=white)
-![Spring Boot](https://img.shields.io/badge/Spring_Boot_3-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
+![Spring Boot](https://img.shields.io/badge/Spring_Boot_4-6DB33F?style=for-the-badge&logo=spring&logoColor=white)
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL-316192?style=for-the-badge&logo=postgresql&logoColor=white)
 ![Redis](https://img.shields.io/badge/Redis-DC382D?style=for-the-badge&logo=redis&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-2496ED?style=for-the-badge&logo=docker&logoColor=white)
@@ -57,7 +57,7 @@ A production-grade RESTful API for personal finance tracking, built with a focus
  
 | Layer | Technology |
 |---|---|
-| Framework | Java 17, Spring Boot 3 |
+| Framework | Java 17, Spring Boot 4 |
 | Persistence | Spring Data JPA, Hibernate |
 | Database | PostgreSQL |
 | Cache | Redis |

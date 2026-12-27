@@ -1,7 +1,7 @@
 package com.example.config;
 
 import org.springframework.amqp.core.*;
-import org.springframework.amqp.support.converter.Jackson2JsonMessageConverter;
+import org.springframework.amqp.support.converter.JacksonJsonMessageConverter;
 import org.springframework.amqp.support.converter.MessageConverter;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -44,7 +44,7 @@ public class RabbitMQConfig {
 
     @Bean
     public MessageConverter jsonMessageConverter() {
-        return new Jackson2JsonMessageConverter() {
+        return new JacksonJsonMessageConverter() {
             // The outbox stores payloads that are already JSON. Converting them again would send a quoted
             // string, which the consumer cannot turn back into an event.
             @Override

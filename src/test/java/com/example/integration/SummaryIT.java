@@ -1,6 +1,6 @@
 package com.example.integration;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -179,7 +179,7 @@ class SummaryIT extends AbstractApiIntegrationTest {
         insert("incomes", user, "5", "5", "2026-07-01", null, "CASH");
         expense("3", "2026-07-01", null, "CASH");
         expense("10", "2026-07-01", food, "CASH");
-        String label = json(call(HttpMethod.GET, "/api/incomes", user, null)).at("/content/0/categoryName").asText();
+        String label = json(call(HttpMethod.GET, "/api/incomes", user, null)).at("/content/0/categoryName").asString();
 
         JsonNode summary = summary("");
 
@@ -261,7 +261,7 @@ class SummaryIT extends AbstractApiIntegrationTest {
         ResponseEntity<String> response = get(user, "?" + query);
 
         assertErrorShape(response, 400);
-        assertThat(json(response).get("message").asText())
+        assertThat(json(response).get("message").asString())
                 .isEqualTo("Invalid value for parameter '" + query.substring(0, query.indexOf('=')) + "'");
     }
 }

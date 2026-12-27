@@ -61,6 +61,6 @@ class MoneyPrecisionIT extends AbstractApiIntegrationTest {
 
     private void assertTooPrecise(ResponseEntity<String> response) {
         assertErrorShape(response, 400);
-        assertThat(json(response).get("message").asText()).isEqualTo("Amount must have at most 4 decimal places");
+        assertThat(json(response).get("message").asString()).isEqualTo("Amount must have at most 4 decimal places");
     }
 }

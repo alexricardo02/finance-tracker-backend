@@ -11,7 +11,8 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.autoconfigure.task.TaskExecutionAutoConfiguration;
 import org.springframework.boot.autoconfigure.task.TaskSchedulingAutoConfiguration;
-import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
+import org.springframework.boot.cache.test.autoconfigure.AutoConfigureCache;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Import;
 import org.springframework.scheduling.config.FixedDelayTask;
@@ -38,6 +39,7 @@ import static org.mockito.Mockito.verify;
 
 // The ITs run with scheduling off, which also turns the relay off. Real commits are needed here, so the
 // transaction that @DataJpaTest puts around each test is disabled.
+@AutoConfigureCache
 @DataJpaTest(properties = "app.scheduling.enabled=true")
 @ActiveProfiles("test")
 @Import(OutboxRelayJob.class)

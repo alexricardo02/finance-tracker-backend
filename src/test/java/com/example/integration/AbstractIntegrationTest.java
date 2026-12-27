@@ -6,7 +6,8 @@ import com.redis.testcontainers.RedisContainer;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.autoconfigure.actuate.observability.AutoConfigureObservability;
+import org.springframework.boot.micrometer.metrics.test.autoconfigure.AutoConfigureMetrics;
+import org.springframework.boot.resttestclient.autoconfigure.AutoConfigureTestRestTemplate;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.client.JdkClientHttpRequestFactory;
@@ -16,8 +17,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.convention.TestBean;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.web.client.RestClient;
-import org.testcontainers.containers.PostgreSQLContainer;
-import org.testcontainers.containers.RabbitMQContainer;
+import org.testcontainers.postgresql.PostgreSQLContainer;
+import org.testcontainers.rabbitmq.RabbitMQContainer;
 import org.testcontainers.lifecycle.Startables;
 import org.testcontainers.utility.DockerImageName;
 
@@ -53,14 +54,15 @@ import static com.github.tomakehurst.wiremock.client.WireMock.urlPathEqualTo;
  * false confidence.
  */
 // Spring Boot disables metrics export in tests by default, which would hide /actuator/prometheus.
-@AutoConfigureObservability(tracing = false)
+@AutoConfigureMetrics
+@AutoConfigureTestRestTemplate
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public abstract class AbstractIntegrationTest {
 
     static final String PROXY_SECRET = "test-proxy-secret";
 
-    static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>(DockerImageName.parse("postgres:17-alpine"))
+    static final PostgreSQLContainer POSTGRES =
+            new PostgreSQLContainer(DockerImageName.parse("postgres:17-alpine"))
                     .withDatabaseName("finance_test")
                     .withUsername("test")
                     .withPassword("test");
@@ -170,6 +172,8 @@ public abstract class AbstractIntegrationTest {
         // Shorter than in production, so the outage tests do not wait for the real timeouts.
         registry.add("spring.data.redis.timeout", () -> "3s");
         registry.add("spring.datasource.hikari.connection-timeout", () -> "3000");
+
+        registry.add("app.export.max-wait", () -> "1s");
 
         // RabbitMQ
         registry.add("spring.rabbitmq.host", RABBIT::getHost);
